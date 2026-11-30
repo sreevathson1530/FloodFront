@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+/*
+  FloodFront tokens. Neutrals are the warm graphite of the team's deck (#1a1a1a, #3d3535,
+  #9a9191, #ddd6d6). Crimson is the brand tile only: red belongs to severity.
+  Hue jobs, one meaning each:
+    yellow -> red   severity (low, moderate, high, critical), nothing else
+    teal            working: online, connected, LIVE
+    orchid          down: offline, error, connection lost
+    blue            REPLAY
+    grey            unknown, never seen, stale
+*/
+:root {
+  color-scheme: dark;
+  --ff-bg: #1a1a1a;
+  --ff-surface: #221f1f;
+  --ff-raised: #2b2727;
+  --ff-line: #3d3535;
+  --ff-line-strong: #574c4c;
+  --ff-fg: #ddd6d6;
+  --ff-strong: #f4f2f2;
+  --ff-muted: #a0979a;
+  --ff-brand: #c53331;
+  --ff-water: #6f9fc8;
+  --ff-water-fill: rgb(111 159 200 / 0.28);
+  --ff-sev-low: #e3cf6a;
+  --ff-sev-moderate: #f2a93b;
+  --ff-sev-high: #f26b3a;
+  --ff-sev-critical: #ff5252;
+  --ff-ok: #3cc6b0;
+  --ff-down: #e879c6;
+  --ff-replay: #6aa5ff;
+  --ff-idle: #a0979a;
+  --ff-on-solid: #1a1a1a;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ff-bg: #f4f2f2;
+  --ff-surface: #ffffff;
+  --ff-raised: #f7f4f4;
+  --ff-line: #ddd6d6;
+  --ff-line-strong: #c4bcbc;
+  --ff-fg: #2e2828;
+  --ff-strong: #1a1a1a;
+  --ff-muted: #6b6262;
+  --ff-brand: #b52e2b;
+  --ff-water: #3f78ad;
+  --ff-water-fill: rgb(63 120 173 / 0.22);
+  --ff-sev-low: #776b00;
+  --ff-sev-moderate: #8a5a00;
+  --ff-sev-high: #b8430e;
+  --ff-sev-critical: #c81e1e;
+  --ff-ok: #0b7a6c;
+  --ff-down: #a3247e;
+  --ff-replay: #1d5fd1;
+  --ff-idle: #6b6262;
+  --ff-on-solid: #ffffff;
+}
+
+@theme inline {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-dense: "Barlow Semi Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: var(--ff-bg);
+  --color-surface: var(--ff-surface);
+  --color-raised: var(--ff-raised);
+  --color-line: var(--ff-line);
+  --color-line-strong: var(--ff-line-strong);
+  --color-fg: var(--ff-fg);
+  --color-strong: var(--ff-strong);
+  --color-muted: var(--ff-muted);
+  --color-brand: var(--ff-brand);
+  --color-water: var(--ff-water);
+  --color-sev-low: var(--ff-sev-low);
+  --color-sev-moderate: var(--ff-sev-moderate);
+  --color-sev-high: var(--ff-sev-high);
+  --color-sev-critical: var(--ff-sev-critical);
+  --color-ok: var(--ff-ok);
+  --color-down: var(--ff-down);
+  --color-replay: var(--ff-replay);
+  --color-idle: var(--ff-idle);
+  --color-on-solid: var(--ff-on-solid);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--ff-bg);
+    color: var(--ff-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+  h1,
+  h2,
+  h3 {
+    color: var(--ff-strong);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ff-strong);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--ff-water) 40%, transparent);
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer components {
+  .ff-input {
+    width: 100%;
+    background: var(--ff-bg);
+    border: 1px solid var(--ff-line-strong);
+    border-radius: 4px;
+    padding: 5px 8px;
+    color: var(--ff-strong);
+  }
+  .ff-input:disabled {
+    color: var(--ff-muted);
+    border-style: dashed;
+  }
+  .ff-input[aria-invalid="true"] {
+    border-color: var(--ff-down);
+  }
+  .ff-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-family: var(--font-dense);
+    font-weight: 600;
+    border: 1px solid var(--ff-line-strong);
+    background: var(--ff-raised);
+    color: var(--ff-strong);
+    white-space: nowrap;
+  }
+  .ff-btn:hover:not(:disabled) {
+    border-color: var(--ff-fg);
+  }
+  .ff-btn:disabled {
+    color: var(--ff-muted);
+    cursor: not-allowed;
+  }
+  .ff-btn-primary {
+    background: var(--ff-strong);
+    color: var(--ff-bg);
+    border-color: var(--ff-strong);
+  }
+  .ff-btn-primary:hover:not(:disabled) {
+    background: var(--ff-fg);
+  }
+  .ff-btn-quiet {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ff-fg);
+  }
+  .ff-link {
+    color: var(--ff-strong);
+    text-decoration: underline;
+    text-decoration-color: var(--ff-line-strong);
+    text-underline-offset: 3px;
+  }
+  .ff-link:hover {
+    text-decoration-color: var(--ff-strong);
+  }
+  .ff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-dense);
+  }
+  .ff-table th {
+    text-align: left;
+    font-weight: 500;
+    color: var(--ff-muted);
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--ff-line);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    background: var(--ff-surface);
+    z-index: 1;
+  }
+  .ff-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid color-mix(in oklab, var(--ff-line) 70%, transparent);
+    vertical-align: top;
+  }
+  .ff-table tbody tr:hover td {
+    background: color-mix(in oklab, var(--ff-raised) 60%, transparent);
+  }
+  .ff-num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .ff-stale {
+    filter: saturate(0.15);
+    opacity: 0.62;
+  }
+  .ff-code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+  }
+}
+
+/* The only ambient motion: a slow pulse on Critical items (BUILD_PROMPT §5.1). */
+@keyframes ff-critical-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--ff-sev-critical) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in oklab, var(--ff-sev-critical) 0%, transparent);
+  }
+}
+.ff-pulse-critical {
+  animation: ff-critical-pulse 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff-pulse-critical {
+    animation: none;
+    outline: 3px solid var(--ff-sev-critical);
+    outline-offset: 3px;
+  }
+}
