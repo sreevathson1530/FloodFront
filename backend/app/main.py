@@ -108,6 +108,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
     app.state.sessionmaker = make_sessionmaker(eng)
     headers = security_headers(settings)
     app.state.hub = Hub(keep=poll)
+    app.state.open_access_closed = False
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError):
@@ -125,6 +126,14 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
 
     @app.middleware("http")
     async def _security_headers(request: Request, call_next):
+        if not settings.open_access_user and not app.state.open_access_closed:
+            # Once per instance, before any request is served (a serverless host may skip the lifespan).
+            app.state.open_access_closed = True
+            try:
+                await auth.close_open_access(app.state.sessionmaker)
+            except Exception:
+                app.state.open_access_closed = False  # database down: try again on the next request
+                log.warning("could not check for an open-access account", exc_info=True)
         response = await call_next(request)
         if poll and app.state.hub.pending:
             # Before the response goes out: a serverless instance may be frozen right after it.

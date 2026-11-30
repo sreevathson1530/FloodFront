@@ -52,3 +52,21 @@ def test_the_shared_account_is_in_the_audit_log(open_site):
     open_site.get("/api/v1/auth/me")
     actions = [e["action"] for e in open_site.get("/api/v1/audit").json()["events"]]
     assert "created_for_open_access" in actions and "opened_without_sign_in" in actions
+
+
+def test_switching_open_access_off_ends_guest_sessions(open_site, db_schema):
+    from app.config import Settings
+    from app.main import create_app
+
+    assert open_site.get("/api/v1/auth/me").status_code == 200
+    cookies = dict(open_site.cookies)
+    closed = Settings(database_url=TEST_DATABASE_URL, db_schema=db_schema, run_scheduler=False,
+                      open_access_user=None, dev_auto_login=None)
+    with TestClient(create_app(closed), base_url="https://floodfront.example") as c:
+        c.cookies.update(cookies)
+        assert c.get("/api/v1/auth/me").status_code == 401
+        assert c.get("/api/v1/nodes").status_code == 401
+    # back on: the same account is reopened for new visitors
+    open_site.cookies.clear()
+    assert open_site.get("/api/v1/auth/me").json()["user"]["username"] == "guest"
+

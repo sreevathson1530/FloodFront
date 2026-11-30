@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import SESSION_COOKIE, ApiError, user_for_token
 from app.db import get_db
-from app.models import User, UserSession
+from app.models import SettingKV, User, UserSession
 from app.schemas.api import LoginIn
 from app.services import audit
 from app.services.security import burn_verify_time, hash_password, needs_rehash, new_session_token, sha256_hex, verify_password
@@ -121,6 +121,7 @@ def _from_this_computer(request: Request) -> bool:
 
 
 GUEST_DISPLAY_NAME = "Guest (no sign-in)"
+OPEN_ACCESS_MARK = "open_access_account"
 
 
 async def _open_access_account(db: AsyncSession, username: str) -> User:
@@ -139,7 +140,32 @@ async def _open_access_account(db: AsyncSession, username: str) -> User:
     elif not user.active or user.role != "admin":
         user.active = True
         user.role = "admin"
+    # Remember which account this is, so a server without open access can shut it (close_open_access).
+    mark = await db.get(SettingKV, OPEN_ACCESS_MARK)
+    if mark is None:
+        db.add(SettingKV(key=OPEN_ACCESS_MARK, value={"user_id": user.id}, updated_at=utcnow()))
+    elif (mark.value or {}).get("user_id") != user.id:
+        mark.value = {"user_id": user.id}
+        mark.updated_at = utcnow()
     return user
+
+
+async def close_open_access(sessionmaker) -> bool:
+    """On a server without OPEN_ACCESS_USER: deactivate the account an open-access setup created and end
+    its sessions, so a guest cookie from before can't keep full access. Returns True if it closed one."""
+    async with sessionmaker() as db:
+        mark = await db.get(SettingKV, OPEN_ACCESS_MARK)
+        user = await db.get(User, (mark.value or {}).get("user_id")) if mark is not None else None
+        if user is None:
+            return False
+        sessions = (await db.execute(delete(UserSession).where(UserSession.user_id == user.id))).rowcount
+        if not user.active and not sessions:
+            return False
+        user.active = False
+        await audit.record(db, actor=None, entity_type="user", entity_id=user.id, action="deactivated",
+                           note="Open access is off on this server.", actor_label="system")
+        await db.commit()
+        return True
 
 
 @router.post("/auth/logout")
