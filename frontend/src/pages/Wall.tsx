@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Brand, Clock, ConnectionBar, Disclaimer, ReplayBanner } from '../components/chrome';
+import { Brand, Clock, ConnectionBar, Disclaimer, ReplayBanner, SimulationBanner } from '../components/chrome';
 import { Freshness, OriginBadge, StatusChip } from '../components/chips';
 import { Headlines } from '../components/Headlines';
 import { NodeCard } from '../components/NodeCard';
 import { EmptyState, ErrorBoundary } from '../components/states';
+import { mm, PriorityChip } from '../components/ModelReview';
 import { useReasonText, Value } from '../components/Value';
 import { api, errorText } from '../lib/api';
 import { noteServerTime } from '../lib/clock';
@@ -26,6 +27,7 @@ export function WallPage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <ReplayBanner size="wall" />
+      <SimulationBanner size="wall" />
       <ConnectionBar size="wall" />
       <header className="flex items-center justify-between gap-8 border-b border-line px-10 py-5">
         <Brand size="wall" />
@@ -86,7 +88,25 @@ function WallPriority({ data }: { data: WallSummary }) {
       </EmptyState>
     );
   }
-  return null;
+  return (
+    <div className="flex flex-col gap-4">
+      <ol className="flex flex-col divide-y divide-line">
+        {data.priority_hotspots.items.map((p) => (
+          <li key={p.hotspot_id} className="flex items-center gap-5 py-3">
+            <span className="ff-num w-10 text-right text-[30px] text-muted">{p.rank}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[32px] font-semibold text-strong">{p.name}</span>
+              <span className="font-dense text-[22px] text-muted">
+                {t('wall.priorityRain', { last: mm(p.last_hour_mm), next: mm(p.next_hour_mm) })}
+              </span>
+            </span>
+            <PriorityChip priority={p.priority} />
+          </li>
+        ))}
+      </ol>
+      <p className="font-dense text-[22px] text-muted">{t('wall.priorityNote')}</p>
+    </div>
+  );
 }
 
 function WallNodes({ data }: { data: WallSummary }) {

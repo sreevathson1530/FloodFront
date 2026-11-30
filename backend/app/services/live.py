@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.models import LiveEvent, SettingKV
-from app.services import model_service, node_status, rain
+from app.services import model_service, node_status, rain, simulation
 from app.services.pubsub import Hub
 from app.timeutil import iso, utcnow
 
@@ -49,6 +49,11 @@ async def flush(sessionmaker: async_sessionmaker[AsyncSession], hub: Hub) -> int
     return len(pending)
 
 
+def review_interval_s(settings: Settings) -> int:
+    """The simulated storm changes by the minute, so its review runs every 2 minutes."""
+    return min(settings.model_review_s, 120) if settings.simulation else settings.model_review_s
+
+
 def _since(state: dict, key: str, now: datetime) -> float:
     raw = state.get(key)
     if not raw:
@@ -71,8 +76,10 @@ async def _claim_due_jobs(db: AsyncSession, settings: Settings, now: datetime) -
     if settings.open_meteo_url and _since(state, "rain", now) >= settings.rain_refresh_s:
         due.append("rain")
     if (settings.model_service_url and settings.model_service_token
-            and _since(state, "model", now) >= settings.model_review_s):
+            and _since(state, "model", now) >= review_interval_s(settings)):
         due.append("model")
+    if settings.simulation and _since(state, "simulate", now) >= simulation.INTERVAL_S:
+        due.append("simulate")
     if _since(state, "prune", now) >= PRUNE_EVERY_S:
         due.append("prune")
     if due:
@@ -100,6 +107,8 @@ async def run_due_jobs(sessionmaker: async_sessionmaker[AsyncSession], settings:
                 await rain.refresh(sessionmaker, settings, hub)
             elif job == "model":
                 await model_service.run_review(sessionmaker, settings, hub)
+            elif job == "simulate":
+                await simulation.tick(sessionmaker, hub)
             elif job == "prune":
                 async with sessionmaker() as db:
                     newest = await db.scalar(select(func.max(LiveEvent.id)))

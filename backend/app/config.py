@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     model_service_token: str | None = None
     # How often the ranked risk review runs for every hotspot.
     model_review_s: int = 600
+    # Demo only: play a simulated storm through the real pipeline (app/services/simulation.py). Every
+    # screen then shows a SIMULATED banner. Never set it on a real install.
+    simulation: bool = False
 
     session_hours: int = 8
     wall_session_days: int = 30

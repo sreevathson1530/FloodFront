@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { formatClock, formatDuration } from '../lib/format';
 import { LOST_AFTER_MS, useLive } from '../lib/live';
 import { useNow } from '../lib/now';
-import type { HealthSnapshot, IntegrationState, MeResponse } from '../lib/types';
+import type { HealthSnapshot, IntegrationState, MeResponse, ModeResponse } from '../lib/types';
 import { StatusChip, useAgeText, type StatusKind } from './chips';
 import { Icon } from './Icon';
 
@@ -80,6 +80,22 @@ export function ReplayBanner({ size = 'md' }: { size?: 'md' | 'wall' }) {
     >
       <Icon name="replay" size={size === 'wall' ? 30 : 16} />
       {live.dataset ? t('replay.bannerDataset', { dataset: live.dataset }) : t('replay.banner')}
+    </div>
+  );
+}
+
+/** Demo mode: while the simulated storm runs, every page says so, all the time. */
+export function SimulationBanner({ size = 'md' }: { size?: 'md' | 'wall' }) {
+  const { t } = useTranslation();
+  const mode = useQuery({ queryKey: ['mode'], queryFn: () => api<ModeResponse>('/mode'), staleTime: 60_000 });
+  if (!mode.data?.simulation) return null;
+  return (
+    <div
+      role="status"
+      className={`flex w-full items-center justify-center gap-3 bg-replay font-semibold text-on-solid ${size === 'wall' ? 'py-4 text-[30px]' : 'py-1.5 text-[14px]'}`}
+    >
+      <Icon name="replay" size={size === 'wall' ? 30 : 16} />
+      {t('replay.simulated')}
     </div>
   );
 }

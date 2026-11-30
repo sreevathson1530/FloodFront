@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import __version__
 from app.api.deps import any_user, console_user
 from app.db import get_db
-from app.models import ACTIVE_ALERT_STATUSES, Alert, Hotspot, SettingKV, User
+from datetime import timedelta
+
+from app.models import ACTIVE_ALERT_STATUSES, Alert, CameraCheck, Hotspot, ModelReview, SettingKV, User
 from app.services import health
 from app.services.views import depth_thresholds, envelope, gauge_top_cm, latest_readings, node_values
 from app.timeutil import iso, utcnow
@@ -33,7 +35,7 @@ async def get_mode(request: Request, user: User = Depends(any_user), db: AsyncSe
     row = await db.get(SettingKV, "mode")
     mode = (row.value or {}).get("mode", "live") if row else "live"
     settings = request.app.state.settings
-    return {"mode": mode, "dataset": None, "replay_available": False,
+    return {"mode": mode, "dataset": None, "replay_available": False, "simulation": settings.simulation,
             "live_transport": settings.live_transport, "poll_interval_s": settings.poll_interval_s}
 
 
@@ -85,7 +87,8 @@ async def wall_summary(user: User = Depends(any_user), db: AsyncSession = Depend
         critical = envelope(count or 0, None, None, "live", now, None)
 
     hotspots = await db.scalar(select(func.count()).select_from(Hotspot)) or 0
-    people = envelope(None, None, "NO_CAMERAS", "live", None, None)
+    in_water, nearby = await _people(db, now)
+    priority = await _priority(db)
     # Until the map exists (Phase 2) the wall lists the nodes the map would mark.
     nodes = []
     for n, r in rows:
@@ -100,10 +103,56 @@ async def wall_summary(user: User = Depends(any_user), db: AsyncSession = Depend
         "server_now": iso(now),
         "nodes": nodes,
         "thresholds": await depth_thresholds(db),
-        "people_in_water": {"confirmed": people, "unverified": people, "note": "cameras may overlap"},
+        "people_in_water": {"confirmed": in_water, "unverified": nearby, "note": "cameras may overlap"},
         "max_depth_now": max_depth,
         "critical_alerts": critical,
         "nodes_online": nodes_online,
-        "priority_hotspots": {"items": [], "reason": "NO_HOTSPOTS" if hotspots == 0 else "MODEL_NOT_CONNECTED"},
+        "priority_hotspots": {"items": priority,
+                              "reason": None if priority else "NO_HOTSPOTS" if hotspots == 0 else "MODEL_NOT_CONNECTED"},
         "map": {"reason": "NO_HOTSPOTS" if hotspots == 0 else None, "hotspots": hotspots},
     }
+
+
+CAMERA_FRESH = timedelta(minutes=15)
+
+
+async def _people(db: AsyncSession, now):
+    """Latest camera result per hotspot from the last 15 minutes: people in the water on the road, and
+    the others in view. Simulated camera results carry the EXERCISE origin so the tile is tagged."""
+    rows = (await db.scalars(select(CameraCheck).where(
+        CameraCheck.source == "camera", CameraCheck.hotspot_id.is_not(None),
+        CameraCheck.captured_at >= now - CAMERA_FRESH, CameraCheck.people_count.is_not(None))
+        .order_by(CameraCheck.captured_at.desc()))).all()
+    latest: dict[str, CameraCheck] = {}
+    for c in rows:
+        latest.setdefault(c.hotspot_id, c)  # type: ignore[arg-type]
+    if not latest:
+        none = envelope(None, None, "NO_CAMERAS", "live", None, None)
+        return none, none
+    checks = list(latest.values())
+    origin = next((c.origin for c in checks if c.origin.startswith("exercise")), "live")
+    newest = max(c.captured_at for c in checks)
+    road = sum(c.people_in_road_area or 0 for c in checks)
+    seen = sum(c.people_count or 0 for c in checks)
+    return (envelope(road, None, None, origin, newest, 120, cameras=len(checks)),
+            envelope(max(0, seen - road), None, None, origin, newest, 120, cameras=len(checks)))
+
+
+async def _priority(db: AsyncSession) -> list[dict]:
+    """The top of the latest risk review, for the wall (a ranking for review, not a warning)."""
+    review = await db.scalar(select(ModelReview).order_by(ModelReview.received_at.desc()).limit(1))
+    if review is None:
+        return []
+    out = []
+    for p in (review.priorities or [])[:5]:
+        rain = p.get("rain") or {}
+        last = rain.get("last_hour_rain_mm")
+        out.append({
+            "rank": p.get("rank"), "hotspot_id": p.get("hotspot_id"), "name": p.get("name"),
+            "priority": p.get("priority"), "action": p.get("action"),
+            "ranking_score": (p.get("flood_risk_model") or {}).get("ranking_score"),
+            "last_hour_mm": last if last is not None else rain.get("estimated_last_hour_rain_mm"),
+            "next_hour_mm": rain.get("next_hour_rain_mm"),
+            "as_of": iso(review.as_of), "simulated": review.trigger == "simulated",
+        })
+    return out

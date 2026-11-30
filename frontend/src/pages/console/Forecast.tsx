@@ -124,7 +124,7 @@ function ModelCard({ review, refreshS }: { review: ModelReview; refreshS: number
         </div>
         <div>
           <dt className="font-dense text-[12px] text-muted">{t('model.howOften')}</dt>
-          <dd className="text-strong">{t(review.trigger === 'manual' ? 'model.triggerManual' : 'model.triggerSchedule', { minutes: Math.round(refreshS / 60) })}</dd>
+          <dd className="text-strong">{t(review.trigger === 'manual' ? 'model.triggerManual' : review.trigger === 'simulated' ? 'model.triggerSimulated' : 'model.triggerSchedule', { minutes: Math.round(refreshS / 60) })}</dd>
         </div>
       </dl>
       <div className="mt-3 flex flex-col gap-1 border-t border-line pt-3 font-dense text-[12px] text-fg">

@@ -14,6 +14,7 @@ import os
 from hmac import compare_digest
 from http import HTTPStatus
 from pathlib import Path
+from datetime import timedelta
 from threading import Lock
 
 from fastapi import FastAPI, Request
@@ -28,6 +29,44 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_RISK_MODEL = "floodfront_risk/weak_data/news_weak_flood_model.json"
 
 
+class ScenarioWeather(LiveWeather):
+    """LiveWeather that also takes a simulated rain scenario for a site (dashboard demo mode).
+
+    A site with "scenario_rain": {"last_60m_mm", "last_180m_mm", "next_60m_mm"} is ranked from those
+    amounts instead of Open-Meteo's; the model, rules and reply are unchanged. Sites without it use live
+    rain exactly as before. The reply's rain_input says "simulated scenario" for those sites.
+    """
+
+    def fetch_site(self, inputs, refresh=False):
+        if inputs.get("scenario_rain") is not None:
+            return inputs, {"status": "not_used"}, None, None
+        return super().fetch_site(inputs, refresh)
+
+    def site_record(self, inputs, fetched, as_of, default_id="local-site", default_name="Selected location"):
+        scenario = inputs.get("scenario_rain")
+        if scenario is None:
+            return super().site_record(inputs, fetched, as_of, default_id, default_name)
+        if not isinstance(scenario, dict):
+            raise ValueError("scenario_rain must be an object")
+        amounts = {}
+        for key in ("last_60m_mm", "last_180m_mm", "next_60m_mm"):
+            value = scenario.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1000:
+                raise ValueError(f"scenario_rain.{key} must be a number from 0 to 1000")
+            amounts[key] = float(value)
+        hour = as_of.replace(minute=0, second=0, microsecond=0)
+        rain = {
+            "forecast": {"fetched_at": as_of.isoformat(), "valid_from": as_of.isoformat(),
+                         "valid_through": (as_of + timedelta(hours=1)).isoformat(), "rain_mm": amounts["next_60m_mm"]},
+            "estimated_recent": {"fetched_at": as_of.isoformat(), "through": hour.isoformat(),
+                                 "last_60m_mm": amounts["last_60m_mm"], "last_180m_mm": amounts["last_180m_mm"]},
+        }
+        site, gauges, forecast_error, _ = super().site_record(
+            inputs, (inputs, {"status": "not_used"}, None, (None, None)), as_of, default_id, default_name)
+        site["rain"] = rain
+        return site, gauges, forecast_error, {"source": "simulated scenario", **amounts}
+
+
 class Engine:
     """FloodFrontApi's request handling without its HTTP server."""
 
@@ -36,7 +75,7 @@ class Engine:
     detector_for_use = FloodFrontApi.detector_for_use
 
     def __init__(self, risk_model: str | None):
-        self.weather = LiveWeather(str(ROOT / risk_model) if risk_model else None)
+        self.weather = ScenarioWeather(str(ROOT / risk_model) if risk_model else None)
         self.detector = None
         self.detector_lock = Lock()
         self.people = PeopleCounter(MODEL_DIR / "people")

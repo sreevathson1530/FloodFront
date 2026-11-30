@@ -46,7 +46,7 @@ export interface ModelReview {
   received_at: string;
   as_of: string;
   valid_through: string | null;
-  trigger: 'schedule' | 'manual';
+  trigger: 'schedule' | 'manual' | 'simulated';
   flood_model_status: string | null;
   flood_model_provenance: {
     trained_at?: string;

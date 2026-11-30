@@ -162,10 +162,20 @@ async def run_review(sessionmaker: async_sessionmaker[AsyncSession], settings: S
     keys = {site_key(h.name): h for h in spots}
     if len(keys) != len(spots):
         raise ModelServiceError("MODEL_DUPLICATE_SITES", "Two hotspots have the same name.", 409)
+    scenario: dict[str, dict[str, float]] = {}
+    if settings.simulation:
+        from app.services import simulation  # demo only
+
+        async with sessionmaker() as db:
+            scenario = await simulation.scenario_rain(db, now)
+            await db.commit()
+        trigger = "simulated"
     sites = []
     for key, h in keys.items():
         site: dict[str, Any] = {"site_id": key, "site_name": h.name, "latitude": h.lat, "longitude": h.lon,
                                 "known_hotspot": h.name in GHMC_116_LISTED}
+        if h.hotspot_id in scenario:
+            site["scenario_rain"] = scenario[h.hotspot_id]
         if h.hotspot_id in latest:
             site["camera"] = _camera_input(latest[h.hotspot_id])
         sites.append(site)

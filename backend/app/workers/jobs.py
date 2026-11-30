@@ -7,7 +7,8 @@ import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 
-from app.services import health, model_service, node_status, rain
+from app.services import health, model_service, node_status, rain, simulation
+from app.services.live import review_interval_s
 from app.timeutil import utcnow
 
 log = logging.getLogger("floodfront.jobs")
@@ -47,6 +48,13 @@ async def run_model_review(app: FastAPI) -> None:
         log.exception("model review failed")
 
 
+async def run_simulation(app: FastAPI) -> None:
+    try:
+        await simulation.tick(app.state.sessionmaker, app.state.hub)
+    except Exception:
+        log.exception("simulation tick failed")
+
+
 def start(app: FastAPI) -> AsyncIOScheduler:
     settings = app.state.settings
     scheduler = AsyncIOScheduler(timezone="UTC")
@@ -57,7 +65,10 @@ def start(app: FastAPI) -> AsyncIOScheduler:
         scheduler.add_job(refresh_rain, "interval", seconds=settings.rain_refresh_s, args=[app], id="rain",
                           next_run_time=utcnow(), max_instances=1, coalesce=True, misfire_grace_time=60)
     if settings.model_service_url and settings.model_service_token:
-        scheduler.add_job(run_model_review, "interval", seconds=settings.model_review_s, args=[app], id="model-review",
+        scheduler.add_job(run_model_review, "interval", seconds=review_interval_s(settings), args=[app], id="model-review",
                           next_run_time=utcnow(), max_instances=1, coalesce=True, misfire_grace_time=60)
+    if settings.simulation:
+        scheduler.add_job(run_simulation, "interval", seconds=simulation.INTERVAL_S, args=[app], id="simulation",
+                          next_run_time=utcnow(), **common)
     scheduler.start()
     return scheduler

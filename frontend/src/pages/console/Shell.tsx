@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { Brand, Clock, ConnectionBar, ConnectionPills, Disclaimer, ReplayBanner, Timers } from '../../components/chrome';
+import { Brand, Clock, ConnectionBar, ConnectionPills, Disclaimer, ReplayBanner, SimulationBanner, Timers } from '../../components/chrome';
 import { Icon, type IconName } from '../../components/Icon';
 import { ErrorBoundary } from '../../components/states';
 import { api } from '../../lib/api';
@@ -79,6 +79,7 @@ export function ConsoleShell() {
         {t('shell.skip')}
       </a>
       <ReplayBanner />
+      <SimulationBanner />
       <ConnectionBar />
       <header className="border-b border-line bg-surface">
         <div className="flex min-h-[46px] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 sm:flex-nowrap sm:gap-4 sm:px-4 sm:py-0">

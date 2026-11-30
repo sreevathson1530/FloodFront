@@ -228,3 +228,30 @@ def test_the_accuracy_page_shows_the_ai_teams_reports_unchanged(admin):
 
     assert run(admin, _card, admin.app, ok) == report  # the numbers are passed through, never recomputed
     assert run(admin, _card, admin.app, lambda r: httpx.Response(200, json={})) == "MODEL_BAD_REPLY"
+
+
+async def _storm(app, at):
+    from app.services import simulation
+
+    hub = _Hub()
+    stored = await simulation.tick(app.state.sessionmaker, hub, at)
+    return stored, hub.published
+
+
+def test_the_simulated_storm_fills_the_screens_through_the_real_pipeline(admin):
+    from datetime import datetime, timezone
+
+    from app.services import simulation
+
+    run(admin, _import, admin.app, CSV)
+    at = datetime.now(timezone.utc)
+    stored, published = run(admin, _storm, admin.app, at)
+    assert stored == 2 and "reading" in published  # one SIM node per hotspot in this test's list
+    assert run(admin, _storm, admin.app, at)[0] == 0  # the same moment twice is a duplicate, not new data
+    nodes = {n["node_id"]: n for n in admin.get("/api/v1/nodes").json()["nodes"]}
+    assert nodes["SIM-01"]["name"].startswith("SIM") and nodes["SIM-01"]["status"] == "online"
+    assert admin.get("/api/v1/mode").json()["simulation"] is False  # the banner follows the setting
+
+    # The storm is a fixed curve: heavy rain mid-cycle, none at the start, water after the rain.
+    assert simulation.rain_rate(30 * 60) == simulation.PEAK_RAIN_MM_H and simulation.rain_rate(0) == 0
+    assert simulation.water_level(55 * 60) == 1.0 and simulation.water_level(5 * 60) == 0.0

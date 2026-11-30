@@ -373,7 +373,7 @@ export interface WallSummary {
   max_depth_now: Envelope & { node_id?: string; node_name?: string };
   critical_alerts: Envelope;
   nodes_online: Envelope & { total: number | null };
-  priority_hotspots: { items: unknown[]; reason: string | null };
+  priority_hotspots: { items: WallPriorityItem[]; reason: string | null };
   map: { reason: string | null; hotspots?: number };
 }
 
@@ -384,6 +384,8 @@ export interface ModeResponse {
   /** how this server sends live updates; older servers leave it out (= websocket) */
   live_transport?: 'websocket' | 'poll';
   poll_interval_s?: number;
+  /** demo mode: a simulated storm is playing through the system */
+  simulation?: boolean;
 }
 
 export interface PollResponse {
@@ -437,4 +439,18 @@ export interface HotspotsResponse {
     last_error: { at: string; code: string; message: string } | null;
   };
   hotspots: HotspotView[];
+}
+
+/** The top of the latest risk review, as the wall shows it. */
+export interface WallPriorityItem {
+  rank: number;
+  hotspot_id: string;
+  name: string;
+  priority: import('./model').Priority;
+  action: string | null;
+  ranking_score: number | null;
+  last_hour_mm: number | null;
+  next_hour_mm: number | null;
+  as_of: string;
+  simulated: boolean;
 }

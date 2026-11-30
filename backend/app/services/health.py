@@ -13,7 +13,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.models import Gateway, Node
+from app.models import CameraCheck, Gateway, Node
 from app.services import integrations
 from app.timeutil import iso
 
@@ -74,7 +74,10 @@ async def model_status(db: AsyncSession, settings: Settings, now: datetime) -> d
 async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detail: bool = False) -> dict[str, Any]:
     await db.execute(text("SELECT 1"))
     intervals = (await db.execute(select(func.min(Node.expected_interval_s), func.count(Node.node_id)))).one()
-    min_interval = intervals[0] or DEFAULT_INTERVAL_S
+    # Traffic is expected at the pace of the nodes that are reporting; an offline node's short interval
+    # must not make a healthy feed look stale.
+    reporting = await db.scalar(select(func.min(Node.expected_interval_s)).where(Node.status == "online"))
+    min_interval = reporting or intervals[0] or DEFAULT_INTERVAL_S
     node_total = intervals[1] or 0
     online = await db.scalar(select(func.count()).select_from(Node).where(Node.status == "online")) or 0
     gateways = (await db.scalars(select(Gateway).order_by(Gateway.gateway_id))).all()
@@ -86,7 +89,7 @@ async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detai
         "sensors": {"state": sensors_state, "last_message_at": iso(row.last_message_at) if row else None},
         "gateways": gw_views,
         "model": await model_status(db, settings, now),
-        "cameras": {"state": "never_connected", "reason": "NO_CAMERAS"},
+        "cameras": await camera_status(db, now),
         "nodes": {"online": online, "total": node_total},
         "rain": await rain_status(db, settings, now),
     }
@@ -101,6 +104,14 @@ async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detai
             "unknown_node_ids": row.unknown_node_ids if row else [],
         }
     return out
+
+
+async def camera_status(db: AsyncSession, now: datetime) -> dict[str, Any]:
+    """Camera results reach FloodFront as photo checks: connected while one arrived in the last 15 minutes."""
+    last = await db.scalar(select(func.max(CameraCheck.received_at)).where(CameraCheck.source == "camera"))
+    if last is None:
+        return {"state": "never_connected", "reason": "NO_CAMERAS"}
+    return {"state": "connected" if (now - last).total_seconds() <= 900 else "stale", "last_message_at": iso(last)}
 
 
 async def rain_status(db: AsyncSession, settings: Settings, now: datetime) -> dict[str, Any]:

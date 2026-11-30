@@ -45,6 +45,7 @@ const en = {
 
   replay: {
     banner: 'REPLAY: recorded data, not live',
+    simulated: 'SIMULATED DATA: a demo storm played through the system. Not real readings.',
     bannerDataset: 'REPLAY of {{dataset}}: recorded data, not live',
   },
 
@@ -228,8 +229,8 @@ const en = {
 
   headline: {
     people: 'People in water',
-    confirmed: 'confirmed',
-    unverified: 'unverified',
+    confirmed: 'in the water',
+    unverified: 'nearby',
     peopleScale: 'Highest camera count per hotspot, summed.',
     peopleNote: 'Cameras may overlap.',
     maxDepth: 'Deepest water now',
@@ -246,6 +247,8 @@ const en = {
     moreNodes: '{{n}} more nodes are listed on the Sensors page.',
     priority: 'Priority hotspots',
     priorityEmpty: 'Hotspots are ranked once they are imported and the forecast model is connected.',
+    priorityNote: 'Ranked by the flood-risk model for review. A person confirms every warning.',
+    priorityRain: 'Rain {{last}} last hour, {{next}} next hour',
     headlines: 'Headline numbers',
     retrying: 'Retrying every 15 s.',
   },
@@ -731,6 +734,7 @@ const en = {
     howOften: 'This review',
     triggerSchedule: 'Scheduled (every {{minutes}} min)',
     triggerManual: 'Run by hand',
+    triggerSimulated: 'Simulated storm rain (every 2 min)',
     personConfirms: 'A person must confirm every review. This is a ranking for review, not a warning.',
     scoreNote: 'Ranking score: orders sites for review. It is not a chance of flooding and is never shown as a percentage. Its labels are weak (news reports and dry hours), so treat it as a demo model.',
     sources: 'Rain: Open-Meteo weather-model estimates (CC BY 4.0), fetched by the model service. GHMC listed: on GHMC\'s "Major Water Logging Places (116)" as checked by the AI team.',
