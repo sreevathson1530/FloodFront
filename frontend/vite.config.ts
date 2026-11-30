@@ -27,6 +27,8 @@ function markExposedProxy(): Plugin {
 // to the backend on 8000. The Host header is kept, so the backend's same-origin WebSocket check passes.
 export default defineConfig({
   plugins: [react(), tailwindcss(), markExposedProxy()],
+  // MapLibre's worker is an ES module (it imports its shared chunk)
+  worker: { format: 'es' },
   server: {
     port: 5173,
     strictPort: true,

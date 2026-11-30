@@ -148,13 +148,15 @@ export function formatInterval(seconds: number): string {
   return `${seconds} s`;
 }
 
-export type Origin = 'live' | 'replay' | 'manual' | 'exercise';
+export type Origin = 'live' | 'replay' | 'manual' | 'exercise' | 'model';
 
 /** `live`, `replay:<id>`, `manual:<user>`, `exercise:<user>` -> the badge kind. */
 export function originKind(origin: string | null | undefined): Origin | null {
   if (!origin) return null;
   const head = origin.split(':', 1)[0];
-  return head === 'live' || head === 'replay' || head === 'manual' || head === 'exercise' ? head : null;
+  return head === 'live' || head === 'replay' || head === 'manual' || head === 'exercise' || head === 'model'
+    ? head
+    : null;
 }
 
 export function hasValue(env: Envelope | null | undefined): env is Envelope & { value: number } {

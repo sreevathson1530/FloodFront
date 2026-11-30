@@ -92,6 +92,25 @@ class Hotspot(Base):
     imported_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
 
 
+class RainEstimate(Base):
+    """Latest outside rain estimate for a hotspot (model output, not a gauge). Replaced on each refresh."""
+
+    __tablename__ = "rain_estimates"
+
+    hotspot_id: Mapped[str] = mapped_column(ForeignKey("hotspots.hotspot_id", ondelete="CASCADE"), primary_key=True)
+    source: Mapped[str] = mapped_column(Text)
+    grid_lat: Mapped[float | None] = mapped_column(Float, default=None)
+    grid_lon: Mapped[float | None] = mapped_column(Float, default=None)
+    model_time: Mapped[datetime | None] = mapped_column(TS, default=None)
+    fetched_at: Mapped[datetime] = mapped_column(TS)
+    mm_15: Mapped[float | None] = mapped_column(Float, default=None)
+    mm_60: Mapped[float | None] = mapped_column(Float, default=None)
+    mm_24h: Mapped[float | None] = mapped_column(Float, default=None)
+    mm_7d: Mapped[float | None] = mapped_column(Float, default=None)
+    # [[iso hour end, mm], ...] for the last 7 days, hourly; mm is null where the source had no value.
+    series_7d: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+
+
 class Node(Base):
     """Sensor node registry (BUILD_PROMPT §6.3). Nothing is pre-filled."""
 

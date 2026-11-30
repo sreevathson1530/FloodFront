@@ -13,7 +13,8 @@ from app.models import IntegrationStatus
 from app.timeutil import iso
 
 SENSOR_INGEST = "sensor_ingest"
-LABELS = {SENSOR_INGEST: "Sensor ingest (gateways to backend)"}
+RAIN = "open_meteo_rain"
+LABELS = {SENSOR_INGEST: "Sensor ingest (gateways to backend)", RAIN: "Rain estimates (Open-Meteo)"}
 MAX_ERRORS = 50
 MAX_UNKNOWN_NODES = 50
 

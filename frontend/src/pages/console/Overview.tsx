@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Age, SeverityChip, StatusChip } from '../../components/chips';
 import { Headlines } from '../../components/Headlines';
 import { Icon } from '../../components/Icon';
 import { NodeCard } from '../../components/NodeCard';
+import { RainLegend, RainSourceLine, RainSummary, RainTable } from '../../components/RainPanel';
 import { EmptyState, Panel, QueryView } from '../../components/states';
 import { useReasonText } from '../../components/Value';
 import { api } from '../../lib/api';
@@ -13,8 +14,11 @@ import { isAdmin, useUser } from '../../lib/auth';
 import { noteServerTime } from '../../lib/clock';
 import { formatClock } from '../../lib/format';
 import { useLive } from '../../lib/live';
-import type { AlertsResponse, WallSummary } from '../../lib/types';
+import type { AlertsResponse, HotspotsResponse, WallSummary } from '../../lib/types';
 import { PageHeader } from './Shell';
+
+// MapLibre is large and needs WebGL: load it only where the map is shown.
+const HotspotMap = lazy(() => import('../../components/HotspotMap'));
 
 export function OverviewPage() {
   const { t } = useTranslation();
@@ -22,6 +26,7 @@ export function OverviewPage() {
   const reasonText = useReasonText();
   const wall = useQuery({ queryKey: ['wall'], queryFn: () => api<WallSummary>('/wall/summary'), refetchInterval: 15_000 });
   const alerts = useQuery({ queryKey: ['alerts', 'active'], queryFn: () => api<AlertsResponse>('/alerts?scope=active') });
+  const hotspots = useQuery({ queryKey: ['hotspots'], queryFn: () => api<HotspotsResponse>('/hotspots'), refetchInterval: 60_000 });
 
   useEffect(() => {
     if (wall.data) noteServerTime(wall.data.server_now);
@@ -71,15 +76,31 @@ export function OverviewPage() {
               }
             </QueryView>
           </Panel>
-          <Panel title={t('overview.map')}>
-            <QueryView query={wall}>
-              {(data) => (
-                <EmptyState icon="map" title={reasonText(data.map.reason)}>
-                  {t('overview.mapEmpty')}
-                </EmptyState>
-              )}
+          <Panel title={t('overview.map')} actions={hotspots.data ? <RainSourceLine data={hotspots.data} /> : null}>
+            <QueryView query={hotspots}>
+              {(data) =>
+                data.hotspots.length === 0 ? (
+                  <EmptyState icon="map" title={reasonText('NO_HOTSPOTS')}>
+                    {t('overview.mapEmpty')}
+                  </EmptyState>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <RainSummary data={data} />
+                    <Suspense fallback={<div className="h-[340px] rounded-[3px] bg-raised" />}>
+                      <HotspotMap data={data} />
+                    </Suspense>
+                    <RainLegend />
+                  </div>
+                )
+              }
             </QueryView>
           </Panel>
+          {hotspots.data && hotspots.data.hotspots.length > 0 ? (
+            <Panel title={t('rain.title', { count: hotspots.data.hotspots.length })} bodyClassName="p-0">
+              <p className="px-3 pt-3 text-[13px] text-fg">{t('rain.intro')}</p>
+              <RainTable data={hotspots.data} />
+            </Panel>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

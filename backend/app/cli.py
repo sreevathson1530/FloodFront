@@ -3,6 +3,8 @@
     python -m app.cli migrate
     python -m app.cli create-admin --username asha --display-name "Asha R"
     python -m app.cli status
+    python -m app.cli import-hotspots ../data/hotspots/hyderabad-waterlogging-areas.csv
+    python -m app.cli refresh-rain
 
 There are no default accounts or passwords (BUILD_PROMPT §11).
 """
@@ -72,6 +74,43 @@ async def _status() -> None:
         await engine.dispose()
 
 
+async def _import_hotspots(path: Path) -> None:
+    from app.services import hotspot_import
+
+    try:
+        rows = hotspot_import.parse(path.read_text(encoding="utf-8"))
+    except hotspot_import.ImportProblem as exc:
+        lines = "".join(f"\n  {p}" for p in exc.problems)
+        raise SystemExit(f"Nothing imported. Fix these and run it again:{lines}") from None
+    engine = make_engine(get_settings().database_url, get_settings().db_schema)
+    try:
+        async with make_sessionmaker(engine)() as db:
+            result = await hotspot_import.apply(db, rows, actor=None, actor_label="cli", file_name=path.name)
+            await db.commit()
+        print(f"Hotspots from {path.name}: {result.added} added, {result.updated} updated, "
+              f"{result.unchanged} unchanged.")
+    finally:
+        await engine.dispose()
+
+
+async def _refresh_rain() -> None:
+    from app.services import rain
+
+    class _NoHub:
+        def publish(self, *_: object) -> None:
+            pass
+
+    settings = get_settings()
+    if not settings.open_meteo_url:
+        raise SystemExit("OPEN_METEO_URL is empty, so the rain source is off.")
+    engine = make_engine(settings.database_url, settings.db_schema)
+    try:
+        stored = await rain.refresh(make_sessionmaker(engine), settings, _NoHub())
+        print(f"Rain estimates stored for {stored} hotspot(s). Errors, if any, are on the System Health page.")
+    finally:
+        await engine.dispose()
+
+
 def _migrate() -> None:
     from alembic import command
     from alembic.config import Config
@@ -91,6 +130,9 @@ def main(argv: list[str] | None = None) -> None:
     admin.add_argument("--username", required=True)
     admin.add_argument("--display-name", required=True)
     admin.add_argument("--password-stdin", action="store_true", help="read the password from stdin (no prompt)")
+    hotspots = sub.add_parser("import-hotspots", help="import or update hotspots from a CSV (DATA_IMPORT.md)")
+    hotspots.add_argument("csv", type=Path)
+    sub.add_parser("refresh-rain", help="fetch rain estimates for every hotspot now (Open-Meteo)")
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
@@ -103,6 +145,10 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit("Usernames are 3-64 characters: lower-case letters, digits, '.', '_' or '-'.")
         password = _read_password(args.password_stdin)
         asyncio.run(_create_admin(username, args.display_name.strip(), password))
+    elif args.command == "import-hotspots":
+        asyncio.run(_import_hotspots(args.csv))
+    elif args.command == "refresh-rain":
+        asyncio.run(_refresh_rain())
 
 
 if __name__ == "__main__":

@@ -72,6 +72,18 @@ See **`docs/HARDWARE_INTEGRATION.md`**. It covers wiring, flashing `firmware/nod
 
 ---
 
+## Hotspots and rain
+
+A fresh install has no hotspots. To load the interim list of 29 Hyderabad waterlogging areas (every row cited, see `data/hotspots/README.md`):
+
+```
+python tools/import_hotspots.py data/hotspots/hyderabad-waterlogging-areas.csv
+```
+
+The backend then fetches rain estimates for each hotspot from Open-Meteo every 15 min. These are free model estimates, labelled MODEL, and the backend needs internet access for them. Run `python -m app.cli refresh-rain` from `backend/` to fetch them once by hand, and set `OPEN_METEO_URL=` (empty) to switch them off.
+
+The map has no street basemap unless `MAP_STYLE_URL` is set (`.env.example`).
+
 ## Tests
 
 ```powershell

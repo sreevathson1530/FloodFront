@@ -101,5 +101,5 @@ async def wall_summary(user: User = Depends(any_user), db: AsyncSession = Depend
         "critical_alerts": critical,
         "nodes_online": nodes_online,
         "priority_hotspots": {"items": [], "reason": "NO_HOTSPOTS" if hotspots == 0 else "MODEL_NOT_CONNECTED"},
-        "map": {"reason": "NO_HOTSPOTS" if hotspots == 0 else "MAP_NOT_BUILT"},
+        "map": {"reason": "NO_HOTSPOTS" if hotspots == 0 else None, "hotspots": hotspots},
     }

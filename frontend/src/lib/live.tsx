@@ -306,6 +306,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         case 'wall_changed': // what a wall screen gets instead of alert and rule details
           refreshWall();
           break;
+        case 'rain': // new outside rain estimates for the hotspots
+          void qc.invalidateQueries({ queryKey: ['hotspots'] });
+          break;
         default:
           break;
       }

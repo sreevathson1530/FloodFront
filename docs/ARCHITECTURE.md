@@ -530,3 +530,16 @@ Q11, Q12, Q13 and Q17 change only the deck's wording and config values.
   - empty states with reasons on a fresh install;
   - a curl packet reached the WebSocket in 128 ms (target ≤ 2 s);
   - readable 400/401/422 errors.
+- **Hotspots and rain, ahead of Phase 2 (asked for on 30 Nov 2026: fill the site with real data):**
+  - **Hotspot list:** `data/hotspots/hyderabad-waterlogging-areas.csv` holds 29 areas named in press reports of GHMC's lists, each with its citation. Positions are OpenStreetMap area centres, and the UI says so. The method and the gaps are in `data/hotspots/README.md`.
+  - **Import:** `python tools/import_hotspots.py <csv>` (or `python -m app.cli import-hotspots`). It checks the whole file first, requires `source` on every row, and writes one audit entry. The Settings page import is still Phase 2.
+  - **Rain:**
+    - **Source:** Open-Meteo, free and keyless. Every `RAIN_REFRESH_S` (900 s), one batched request covers all hotspots. Values are stored per hotspot in `rain_estimates` (migration 0003): the last 15 min, 60 min, 24 h and 7 days, plus the hourly 7-day series.
+    - **Labelling:** they are **model estimates**, so they carry the origin `model:open-meteo` and a MODEL badge and are never shown as gauge readings.
+    - **Missing values:** a sum over a window with a missing value is missing, never 0.
+    - **Failures:** a failed fetch keeps the last values and shows on System Health.
+  - **Map:**
+    - **Library:** MapLibre GL 6. Its worker is bundled as a same-origin file, because the default `blob:` worker would break the CSP.
+    - **Dots:** coloured by the IMD 24-hour rainfall categories, with "no rain" as a hollow ring. A hover tooltip shows each dot's values, and the table below the map is the accessible view.
+    - **Basemap:** none by default, fully offline. `MAP_STYLE_URL` / `MAP_STYLE_URL_DARK` add one, for example OpenFreeMap. The offline PMTiles basemap is still Phase 4.
+  - **Wall screens** get the `rain` live message, since it carries no personal data.

@@ -24,7 +24,9 @@ frontend/coverage/
 
 # Runtime data
 /evidence/
-/data/
+/data/*
+# ...except the cited hotspot lists, which are source data (data/hotspots/README.md)
+!/data/hotspots/
 *.log
 
 # Editors and OS

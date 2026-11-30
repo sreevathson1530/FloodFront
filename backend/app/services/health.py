@@ -80,6 +80,7 @@ async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detai
         "model": model_status(settings),
         "cameras": {"state": "never_connected", "reason": "NO_CAMERAS"},
         "nodes": {"online": online, "total": node_total},
+        "rain": await rain_status(db, settings, now),
     }
     if detail:
         out["sensor_ingest"] = {
@@ -94,7 +95,18 @@ async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detai
     return out
 
 
+async def rain_status(db: AsyncSession, settings: Settings, now: datetime) -> dict[str, Any]:
+    if not settings.open_meteo_url:
+        return {"state": "never_connected", "reason": "RAIN_SOURCE_OFF"}
+    row = await integrations.get_row(db, integrations.RAIN)
+    return {
+        "state": ingest_state(row, now, settings.rain_refresh_s),
+        "last_message_at": iso(row.last_message_at) if row else None,
+        "last_errors": (row.last_errors or [])[:5] if row else [],
+    }
+
+
 def db_down() -> dict[str, Any]:
     unknown = {"state": "error", "reason": "DATABASE_UNREACHABLE"}
     return {"db": {"state": "error"}, "sensors": unknown, "gateways": [], "model": unknown, "cameras": unknown,
-            "nodes": {"online": None, "total": None}}
+            "nodes": {"online": None, "total": None}, "rain": unknown}

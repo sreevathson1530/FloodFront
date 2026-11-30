@@ -20,7 +20,7 @@ RECHECK_SESSION_S = 30
 # A wall screen gets the messages it draws from as they are. Anything else (alert details with notes and
 # names, audit events, rule edits) becomes a bare "wall_changed", and the wall refetches its own summary,
 # which is all the wall role may read over the REST API.
-WALL_PASSTHROUGH = {"heartbeat", "reading", "node_status"}
+WALL_PASSTHROUGH = {"heartbeat", "reading", "node_status", "rain"}
 
 
 def _origin_allowed(ws: WebSocket) -> bool:

@@ -32,6 +32,18 @@ class Settings(BaseSettings):
     # machine, or with a non-local Host, still have to sign in. Never set it on a shared or real install.
     dev_auto_login: str | None = None
 
+    # Rain estimates per hotspot from Open-Meteo (free, no key; model output, labelled as such in the UI).
+    # Empty = off, and the UI says the rain source is off. Needs internet access from the backend.
+    open_meteo_url: str = "https://api.open-meteo.com/v1/forecast"
+    rain_refresh_s: int = 900
+    # Sent with requests to outside services. Generic on purpose: no names, emails or install details.
+    outbound_user_agent: str = "flood-dashboard/0.1"
+
+    # Basemap style for the hotspot map (MapLibre style JSON URL). Unset = no basemap: hotspots are drawn
+    # on a plain background, fully offline. The offline PMTiles basemap is BUILD_PROMPT Phase 4.
+    map_style_url: str | None = None
+    map_style_url_dark: str | None = None
+
     sweep_interval_s: float = 2.0
     ws_heartbeat_s: float = 2.0
     run_scheduler: bool = True

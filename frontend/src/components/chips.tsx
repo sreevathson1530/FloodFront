@@ -75,6 +75,7 @@ const BADGE: Record<string, string> = {
   replay: 'border-replay bg-replay text-on-solid',
   manual: 'border-line-strong text-fg',
   exercise: 'border-dashed border-line-strong text-fg',
+  model: 'border-water text-water',
 };
 
 /** LIVE, REPLAY, MANUAL or EXERCISE (§0 rule 3). */

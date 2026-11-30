@@ -133,6 +133,11 @@ function Integrations({ data }: { data: HealthSnapshot }) {
             <Row name={t('health.cameras')} state={data.cameras.state}>
               {reasonText(data.cameras.reason)}
             </Row>
+            {data.rain ? (
+              <Row name={t('health.rain')} state={data.rain.state} at={data.rain.last_message_at}>
+                {data.rain.reason ? reasonText(data.rain.reason) : t('health.rainDetail')}
+              </Row>
+            ) : null}
             <Row name={t('health.screen')} state={screenState} label={live.lost ? t('connection.lostShort') : undefined} at={lastMessage}>
               {t('health.screenDetail', {
                 offset: Math.abs(offset) < 50 ? formatDuration(0) : `${offset > 0 ? '+' : '−'}${formatDuration(Math.abs(offset))}`,

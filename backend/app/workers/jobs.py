@@ -7,7 +7,7 @@ import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 
-from app.services import health, node_status
+from app.services import health, node_status, rain
 from app.timeutil import utcnow
 
 log = logging.getLogger("floodfront.jobs")
@@ -31,11 +31,21 @@ async def send_heartbeat(app: FastAPI) -> None:
     app.state.hub.publish("heartbeat", data)
 
 
+async def refresh_rain(app: FastAPI) -> None:
+    try:
+        await rain.refresh(app.state.sessionmaker, app.state.settings, app.state.hub)
+    except Exception:
+        log.exception("rain refresh failed")
+
+
 def start(app: FastAPI) -> AsyncIOScheduler:
     settings = app.state.settings
     scheduler = AsyncIOScheduler(timezone="UTC")
     common = {"max_instances": 1, "coalesce": True, "misfire_grace_time": 5}
     scheduler.add_job(run_sweep, "interval", seconds=settings.sweep_interval_s, args=[app], id="node-sweep", **common)
     scheduler.add_job(send_heartbeat, "interval", seconds=settings.ws_heartbeat_s, args=[app], id="ws-heartbeat", **common)
+    if settings.open_meteo_url:
+        scheduler.add_job(refresh_rain, "interval", seconds=settings.rain_refresh_s, args=[app], id="rain",
+                          next_run_time=utcnow(), max_instances=1, coalesce=True, misfire_grace_time=60)
     scheduler.start()
     return scheduler

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import alerts, auth, gateways, ingest, nodes, rules, system, users, ws
+from app.api import alerts, auth, gateways, hotspots, ingest, nodes, rules, system, users, ws
 from app.api.deps import ApiError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
@@ -38,6 +38,29 @@ SECURITY_HEADERS = {
         "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     ),
 }
+
+
+def map_origins(settings: Settings) -> list[str]:
+    """Origins of the configured basemap styles: the browser fetches style, tiles, fonts and sprites there."""
+    from urllib.parse import urlparse
+
+    out = []
+    for url in (settings.map_style_url, settings.map_style_url_dark):
+        if url:
+            u = urlparse(url)
+            if u.scheme == "https" and u.netloc and f"https://{u.netloc}" not in out:
+                out.append(f"https://{u.netloc}")
+    return out
+
+
+def security_headers(settings: Settings) -> dict[str, str]:
+    extra = " ".join(map_origins(settings))
+    if not extra:
+        return SECURITY_HEADERS
+    csp = SECURITY_HEADERS["Content-Security-Policy"]
+    csp = csp.replace("img-src 'self' data: blob:", f"img-src 'self' data: blob: {extra}")
+    csp = csp.replace("connect-src 'self'", f"connect-src 'self' {extra}")
+    return {**SECURITY_HEADERS, "Content-Security-Policy": csp}
 
 
 def _validation_problems(exc: RequestValidationError) -> list[dict]:
@@ -77,6 +100,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
     app = FastAPI(title="FloodFront", version=__version__, lifespan=lifespan,
                   docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
     app.state.settings = settings
+    headers = security_headers(settings)
     app.state.hub = Hub()
 
     @app.exception_handler(ApiError)
@@ -96,7 +120,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
     @app.middleware("http")
     async def _security_headers(request: Request, call_next):
         response = await call_next(request)
-        for key, value in SECURITY_HEADERS.items():
+        for key, value in headers.items():
             response.headers.setdefault(key, value)
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
@@ -106,7 +130,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
         app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True,
                            allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Gateway-Key"])
 
-    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system):
+    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots):
         app.include_router(module.router, prefix="/api/v1")
     app.include_router(ws.router)
 

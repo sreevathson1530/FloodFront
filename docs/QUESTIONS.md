@@ -211,3 +211,13 @@ Details are in ARCHITECTURE.md §12. Nothing here is applied until you answer.
   - (a) the sensor model and its divider;
   - (b) a calibration format. **Recommendation:** two or more measured points, (mV, NTU) pairs taken in clear water and in a reference sample, with linear interpolation between them. Once set, the graph shows NTU, and the mV stays on hover.
 - **Answer:**
+
+### Q33. The real hotspot list (raised 30 Nov 2026)
+- The site now shows 29 interim waterlogging **areas** (`data/hotspots/README.md`). They are built from two sources:
+  - the Telangana Today report of 8 Aug 2026;
+  - the area names in the 2019 GHMC list, as reported by The News Minute.
+- These are areas, not points. Positions are area centres from OpenStreetMap.
+- No public source gives the current point-level lists. GHMC's 523 points (105 major, 157 medium, 261 minor) and the CMC and MMC lists are only reported as counts.
+- **Needed from HYDRAA or GHMC:** the point list as CSV (`id, name, type, lat, lon, police_station, zone, source`), with grades if they exist. Importing it updates the map and the rain table without code changes. The interim rows can then be removed.
+- **Rain:** the rain shown per area is an Open-Meteo **model** estimate, not a gauge reading. If HYDRAA or TSDPS share AWS or gauge data, it can replace or sit beside the estimate.
+- **Answer:**

@@ -336,6 +336,7 @@ export interface HealthSnapshot {
   gateways: GatewayView[];
   model: StateWithReason;
   cameras: StateWithReason;
+  rain?: StateWithReason & { last_message_at?: string | null };
   nodes: { online: number | null; total: number | null };
   sensor_ingest?: {
     state: IntegrationState;
@@ -371,7 +372,7 @@ export interface WallSummary {
   critical_alerts: Envelope;
   nodes_online: Envelope & { total: number | null };
   priority_hotspots: { items: unknown[]; reason: string | null };
-  map: { reason: string };
+  map: { reason: string | null; hotspots?: number };
 }
 
 export interface ModeResponse {
@@ -385,4 +386,43 @@ export interface WsMessage<T = unknown> {
   mode: Mode;
   server_now: string;
   data: T;
+}
+
+export interface HotspotRain {
+  mm_15: Envelope;
+  mm_60: Envelope;
+  mm_24h: Envelope;
+  mm_7d: Envelope;
+  /** hourly [hour end ISO, mm or null], last 7 days */
+  series_7d: [string, number | null][];
+  fetched_at: string | null;
+  grid: { lat: number | null; lon: number | null } | null;
+}
+
+export interface HotspotView {
+  hotspot_id: string;
+  name: string;
+  type: string | null;
+  lat: number;
+  lon: number;
+  police_station: string | null;
+  zone: string | null;
+  /** citation(s), " | "-separated; always present */
+  source: string;
+  imported_at: string | null;
+  rain: HotspotRain;
+}
+
+export interface HotspotsResponse {
+  server_now: string;
+  map: { style_url: string | null; style_url_dark: string | null; center: [number, number]; zoom: number };
+  rain_source: {
+    name: string;
+    url: string;
+    enabled: boolean;
+    refresh_s: number;
+    last_fetched_at: string | null;
+    last_error: { at: string; code: string; message: string } | null;
+  };
+  hotspots: HotspotView[];
 }

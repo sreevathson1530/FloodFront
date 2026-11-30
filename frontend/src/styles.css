@@ -32,6 +32,14 @@
   --ff-replay: #6aa5ff;
   --ff-idle: #a0979a;
   --ff-on-solid: #1a1a1a;
+  /* Rain, one hue (sequential): IMD 24-hour categories, very light -> very heavy or more.
+     Dark theme: more rain = brighter. */
+  --ff-rain-1: #2a4a66;
+  --ff-rain-2: #346089;
+  --ff-rain-3: #4a7fb0;
+  --ff-rain-4: #6fa3d3;
+  --ff-rain-5: #a3c8ec;
+  --ff-rain-6: #d6e9fb;
 }
 
 :root[data-theme="light"] {
@@ -56,6 +64,13 @@
   --ff-replay: #1d5fd1;
   --ff-idle: #6b6262;
   --ff-on-solid: #ffffff;
+  /* Light theme: more rain = darker. */
+  --ff-rain-1: #c6dbef;
+  --ff-rain-2: #9ecae1;
+  --ff-rain-3: #6baed6;
+  --ff-rain-4: #3182bd;
+  --ff-rain-5: #08519c;
+  --ff-rain-6: #08306b;
 }
 
 @theme inline {
@@ -238,3 +253,22 @@
     outline-offset: 3px;
   }
 }
+
+/* MapLibre controls in the app's colours (both themes). */
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: color-mix(in srgb, var(--ff-surface) 88%, transparent) !important;
+  color: var(--ff-muted) !important;
+  font-family: var(--font-dense);
+  font-size: 11px;
+}
+.maplibregl-ctrl-attrib a { color: var(--ff-fg) !important; }
+.maplibregl-ctrl-attrib-button { filter: var(--ff-map-ctrl-filter, none); }
+.maplibregl-ctrl-group {
+  background: var(--ff-surface) !important;
+  border: 1px solid var(--ff-line-strong);
+  box-shadow: none !important;
+}
+.maplibregl-ctrl-group button + button { border-top-color: var(--ff-line) !important; }
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: var(--ff-map-ctrl-filter, none); }
+:root:not([data-theme="light"]) { --ff-map-ctrl-filter: invert(0.9); }
