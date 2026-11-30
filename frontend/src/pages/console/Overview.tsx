@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Age, SeverityChip, StatusChip } from '../../components/chips';
 import { Headlines } from '../../components/Headlines';
 import { Icon } from '../../components/Icon';
+import { TopSites } from '../../components/ModelReview';
 import { NodeCard } from '../../components/NodeCard';
 import { RainLegend, RainSourceLine, RainSummary, RainTable } from '../../components/RainPanel';
 import { EmptyState, Panel, QueryView } from '../../components/states';
@@ -14,6 +15,7 @@ import { isAdmin, useUser } from '../../lib/auth';
 import { noteServerTime } from '../../lib/clock';
 import { formatClock } from '../../lib/format';
 import { useLive } from '../../lib/live';
+import { useModelReview } from '../../lib/model';
 import type { AlertsResponse, HotspotsResponse, WallSummary } from '../../lib/types';
 import { PageHeader } from './Shell';
 
@@ -26,6 +28,7 @@ export function OverviewPage() {
   const reasonText = useReasonText();
   const wall = useQuery({ queryKey: ['wall'], queryFn: () => api<WallSummary>('/wall/summary'), refetchInterval: 15_000 });
   const alerts = useQuery({ queryKey: ['alerts', 'active'], queryFn: () => api<AlertsResponse>('/alerts?scope=active') });
+  const review = useModelReview();
   const hotspots = useQuery({ queryKey: ['hotspots'], queryFn: () => api<HotspotsResponse>('/hotspots'), refetchInterval: 60_000 });
 
   useEffect(() => {
@@ -104,14 +107,18 @@ export function OverviewPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <Panel title={t('overview.priority')}>
-            <QueryView query={wall}>
-              {(data) => (
-                <EmptyState icon="forecast" title={reasonText(data.priority_hotspots.reason)}>
-                  {t('overview.priorityEmpty')}
-                </EmptyState>
-              )}
-            </QueryView>
+          <Panel title={review.data?.review ? t('overview.priorityModel') : t('overview.priority')} bodyClassName={review.data?.review ? 'p-0' : 'p-3'}>
+            {review.data?.review ? (
+              <TopSites review={review.data.review} />
+            ) : (
+              <QueryView query={wall}>
+                {(data) => (
+                  <EmptyState icon="forecast" title={reasonText(review.data?.configured ? 'MODEL_NOT_CALLED_YET' : data.priority_hotspots.reason)}>
+                    {t('overview.priorityEmpty')}
+                  </EmptyState>
+                )}
+              </QueryView>
+            )}
           </Panel>
           <Panel
             title={t('overview.activeAlerts')}

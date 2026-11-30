@@ -318,6 +318,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         case 'rain': // new outside rain estimates for the hotspots
           void qc.invalidateQueries({ queryKey: ['hotspots'] });
           break;
+        case 'model_review': // a new ranked risk review from the model service
+          void qc.invalidateQueries({ queryKey: ['model-review'] });
+          break;
+        case 'camera_check':
+          void qc.invalidateQueries({ queryKey: ['camera-checks'] });
+          break;
         default:
           break;
       }

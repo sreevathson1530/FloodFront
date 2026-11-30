@@ -7,6 +7,8 @@ import { canUseConsole, homeFor, useMe, useSessionExpiry } from './lib/auth';
 import { LiveProvider } from './lib/live';
 import { NowProvider } from './lib/now';
 import { AlertsPage } from './pages/console/Alerts';
+import { CamerasPage } from './pages/console/Cameras';
+import { ForecastPage } from './pages/console/Forecast';
 import { HealthPage } from './pages/console/Health';
 import { NotBuiltPage } from './pages/console/NotBuilt';
 import { OverviewPage } from './pages/console/Overview';
@@ -81,11 +83,11 @@ export default function App() {
         <Route element={<RequireConsole />}>
           <Route path="/console" element={<ConsoleShell />}>
             <Route index element={<OverviewPage />} />
-            <Route path="forecast" element={<NotBuiltPage which="forecast" />} />
+            <Route path="forecast" element={<ForecastPage />} />
             <Route path="alerts" element={<AlertsPage />} />
             <Route path="sensors" element={<SensorsPage />} />
             <Route path="sensors/:nodeId" element={<SensorDetailPage />} />
-            <Route path="cameras" element={<NotBuiltPage which="cameras" />} />
+            <Route path="cameras" element={<CamerasPage />} />
             <Route path="overlay" element={<NotBuiltPage which="overlay" />} />
             <Route path="resources" element={<NotBuiltPage which="resources" />} />
             <Route path="backtest" element={<NotBuiltPage which="backtest" />} />
