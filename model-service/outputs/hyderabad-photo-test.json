@@ -1,0 +1,134 @@
+[
+  {
+    "photo": "2026-06-08_Jubilee-Hills_0016.jpg",
+    "whole_frame": 0.0,
+    "lower_60pct": 0.0,
+    "would_trigger_review": false
+  },
+  {
+    "photo": "2026-06-09_Anjaiah-Nagar_000c.jpg",
+    "whole_frame": 0.218437,
+    "lower_60pct": 0.363781,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-09_Anjaiah-Nagar_000e.jpg",
+    "whole_frame": 0.218578,
+    "lower_60pct": 0.364058,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-09_Izzath-Nagar_000b.jpg",
+    "whole_frame": 0.328463,
+    "lower_60pct": 0.547438,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-09_Krishna-Nagar_000f.jpg",
+    "whole_frame": 0.592363,
+    "lower_60pct": 0.943492,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-09_Madhapur_000d.jpg",
+    "whole_frame": 0.373134,
+    "lower_60pct": 0.619653,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-09_Ramgopalpet_0011.jpg",
+    "whole_frame": 0.588869,
+    "lower_60pct": 0.788246,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-09_Ramgopalpet_0012.jpg",
+    "whole_frame": 0.4205,
+    "lower_60pct": 0.567055,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-12_Doodh-Bowli_0013.jpg",
+    "whole_frame": 0.145056,
+    "lower_60pct": 0.241476,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-12_Peerzadiguda_0014.jpg",
+    "whole_frame": 0.694124,
+    "lower_60pct": 0.608118,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-18_Ameerpet_0017.jpg",
+    "whole_frame": 0.0,
+    "lower_60pct": 0.0,
+    "would_trigger_review": false
+  },
+  {
+    "photo": "2026-06-18_Somajiguda_0018.jpg",
+    "whole_frame": 0.0,
+    "lower_60pct": 0.0,
+    "would_trigger_review": false
+  },
+  {
+    "photo": "2026-06-21_Ameenpur_001c.jpg",
+    "whole_frame": 0.064754,
+    "lower_60pct": 0.107572,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-22_Katedan_0019.jpg",
+    "whole_frame": 0.010794,
+    "lower_60pct": 0.017958,
+    "would_trigger_review": false
+  },
+  {
+    "photo": "2026-06-22_Miyapur_001a.jpg",
+    "whole_frame": 0.175748,
+    "lower_60pct": 0.292913,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-22_Nallagandla_001b.jpg",
+    "whole_frame": 0.075225,
+    "lower_60pct": 0.125335,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-23_Maktha-Mahabubpet_001e.jpg",
+    "whole_frame": 0.492122,
+    "lower_60pct": 0.700265,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-06-23_Shastripuram_001d.jpg",
+    "whole_frame": 0.404322,
+    "lower_60pct": 0.67371,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-09-19_Shaikpet_001f.jpg",
+    "whole_frame": 0.197021,
+    "lower_60pct": 0.32813,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-09-19_Shastripuram_0020.jpg",
+    "whole_frame": 0.059921,
+    "lower_60pct": 0.099869,
+    "would_trigger_review": true
+  },
+  {
+    "photo": "2026-09-19_Shastripuram_0021.jpg",
+    "whole_frame": 0.002009,
+    "lower_60pct": 0.003347,
+    "would_trigger_review": false
+  },
+  {
+    "photo": "2026-09-22_Krishna-Nagar_0022.jpg",
+    "whole_frame": 0.363818,
+    "lower_60pct": 0.606076,
+    "would_trigger_review": true
+  }
+]

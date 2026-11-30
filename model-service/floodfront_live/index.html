@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodFront Live</title>
+<style>
+:root { color-scheme: dark; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #101b24; color: #eef5fa; }
+* { box-sizing: border-box; }
+body { max-width: 1120px; margin: 0 auto; padding: 32px 22px 56px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(2rem, 4vw, 3.15rem); letter-spacing: -.04em; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: .9rem; font-weight: 600; color: #b9cdda; }
+p, ul { margin-top: .45rem; }
+a { color: #9cdfff; }
+small, .muted { color: #b9cdda; }
+.panel, .reading { border: 1px solid #374b58; border-radius: 14px; }
+.panel { background: #172730; padding: 18px; margin-top: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+label { display: grid; gap: 5px; font-size: .9rem; }
+input:not([type="range"]), select, button { min-height: 40px; padding: 6px 10px; border: 1px solid #557482; border-radius: 8px; background: #10202a; color: inherit; font: inherit; }
+input[type="number"] { width: 112px; }
+select { width: min(400px, 100%); }
+button { background: #a1e6de; color: #122932; font-weight: 650; border-color: transparent; cursor: pointer; }
+button.secondary { background: #233d47; color: #f0f8fa; border-color: #557482; }
+button:disabled { opacity: .5; cursor: wait; }
+:focus-visible { outline: 3px solid #ffdd92; outline-offset: 3px; }
+.readings, .views { display: grid; gap: 10px; margin-top: 14px; }
+.readings { grid-template-columns: repeat(4, 1fr); }
+.views { grid-template-columns: repeat(2, 1fr); }
+.reading { padding: 11px; background: #12212a; }
+.amount { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: .9rem; margin-bottom: 5px; }
+.media { display: block; width: 100%; border-radius: 8px; border: 1px solid #374b58; background: #0b161c; }
+.video-wrap { position: relative; overflow: hidden; border-radius: 8px; }
+video { min-height: 95px; }
+.mark { position: absolute; left: 0; right: 0; top: 40%; border-top: 2px solid #ffda7a; pointer-events: none; }
+#decision[data-priority="weather_watch"], #decision[data-priority="model_watch"], #decision[data-priority="water_evidence"] { color: #ffda7a; }
+#decision[data-priority="monitor"] { color: #a1e6de; }
+ul { padding-left: 20px; }
+[hidden] { display: none; }
+@media (max-width: 900px) { .readings { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 680px) { .readings, .views { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><h1>FloodFront Live</h1><p class="muted">Rainfall watch and camera evidence for a location you choose.</p></header>
+
+<section class="panel" aria-labelledby="rainTitle">
+  <h2 id="rainTitle">Rainfall</h2>
+  <form id="location" class="controls">
+    <label>Reported Hyderabad waterlogging spot
+      <select id="preset"><option value="">Custom location</option></select>
+    </label>
+    <label>Stable site ID<input id="siteId" type="text" value="local-site" maxlength="120" required></label>
+    <label>Site name<input id="siteName" type="text" value="Selected location" maxlength="160" required></label>
+    <label>Latitude<input id="latitude" type="number" min="-90" max="90" step="any" value="17.385" required></label>
+    <label>Longitude<input id="longitude" type="number" min="-180" max="180" step="any" value="78.4867" required></label>
+    <label>Telangana rain gauge
+      <select id="station"><option value="">Choose a station near your site</option></select>
+    </label>
+    <label>Official hotspot listing
+      <select id="hotspot">
+        <option value="">Not checked</option>
+        <option value="yes">Listed as a hotspot</option>
+        <option value="no">Checked, not listed</option>
+      </select>
+    </label>
+    <small><a href="https://hydraa.telangana.gov.in/functions/disaster-management" target="_blank" rel="noreferrer">Check HYDRAA hotspot maps</a></small>
+    <button id="refresh">Refresh rain</button>
+  </form>
+  <div class="readings">
+    <article class="reading">
+      <h3>Next hour forecast</h3><div id="next" class="amount">—</div><small id="nextTime">Open-Meteo</small>
+    </article>
+    <article class="reading">
+      <h3>Previous complete hour estimate</h3><div id="past" class="amount">—</div><small id="pastTime">Open-Meteo</small>
+    </article>
+    <article class="reading">
+      <h3>Measured rainfall at the gauge</h3><div id="actual" class="amount">—</div><small id="actualTime">Telangana Development Planning Society</small>
+    </article>
+    <article class="reading">
+      <h3>Previous 3-hour estimate</h3><div id="threeHour" class="amount">—</div><small id="threeHourTime">Open-Meteo</small>
+    </article>
+  </div>
+  <p id="weatherState" class="muted" role="status">Waiting for rainfall feeds.</p>
+</section>
+
+<section class="panel" aria-labelledby="cameraTitle">
+  <h2 id="cameraTitle">Camera</h2>
+  <div class="controls">
+    <button id="start" type="button">Start laptop camera</button>
+    <button id="stop" type="button" class="secondary" disabled>Stop camera</button>
+    <label>Road area below the line <span id="roadValue">60%</span>
+      <input id="road" type="range" min="10" max="100" value="60">
+    </label>
+    <label>Try a photo locally<input id="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+  </div>
+  <p id="cameraState" class="muted" role="status">Camera off. Images stay on this laptop.</p>
+  <div class="views">
+    <figure id="liveView" hidden><figcaption>Live laptop camera</figcaption>
+      <div class="video-wrap"><video id="video" class="media" autoplay muted playsinline></video><div id="marker" class="mark"></div></div>
+    </figure>
+    <figure id="resultView" hidden><figcaption>Water pixels in blue, people in orange boxes</figcaption>
+      <img id="overlay" class="media" alt="Camera frame with the selected road area and detected water highlighted">
+    </figure>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="decisionTitle">
+  <h2 id="decisionTitle">Review recommendation</h2><p class="muted">For a road review, use rainfall and a camera view from the same site.</p>
+  <p id="decision" class="amount">Waiting for inputs</p>
+  <p id="riskModelState" class="muted">No historical flood-risk model is loaded. The recommendation uses the rainfall watch and camera evidence.</p>
+  <p id="action"></p>
+  <ul id="reasons"></ul>
+  <p class="muted"><small>Prototype rules: more than 20 mm of rain in the last or next hour, or water on at least 2% of the selected road area. These thresholds have not been validated against Hyderabad flood records. A person must confirm every review.</small></p>
+</section>
+<script>
+const byId = (id) => document.getElementById(id);
+const labels = { water_evidence: "Review camera evidence", model_watch: "Historical model review",
+  weather_watch: "Rainfall watch",
+  monitor: "Keep monitoring", check_inputs: "Check inputs" };
+const state = {
+  stream: null, camera: null, frameVersion: 0, weatherRequest: null, photo: null, task: null,
+  rainNeedsRetry: false,
+};
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+const dated = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+const mmFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+const time = (stamp) => clock.format(new Date(stamp));
+const mm = (amount) => amount == null ? "—" : mmFormat.format(amount) + " mm";
+
+async function json(url, options) {
+  const response = await fetch(url, options);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "The local demo could not complete this request.");
+  return payload;
+}
+
+function showGauges(gauge) {
+  const select = byId("station");
+  const chosen = select.value;
+  if (gauge.stations.length) {
+    select.replaceChildren(new Option("Choose a station near your site", ""));
+    for (const station of gauge.stations) {
+      select.add(new Option(station.name + " · " + station.district, station.id));
+    }
+    if (chosen && !gauge.stations.some((station) => station.id === chosen)) {
+      select.add(new Option("Station " + chosen + " · no reading in this report", chosen));
+    }
+    select.value = chosen;
+  }
+  byId("actual").textContent = mm(gauge.selected?.total_mm);
+  let description = gauge.message || "Choose a gauge to see its measured total.";
+  if (gauge.selected) {
+    description = gauge.selected.name + ". Accumulated from " + dated.format(new Date(gauge.period_start)) +
+      " to " + dated.format(new Date(gauge.through)) + ".";
+    if (gauge.status !== "current") description += " Reporting time is outside the freshness window.";
+  } else if (chosen && gauge.stations.length) {
+    description = "This gauge is missing from the latest report.";
+  }
+  byId("actualTime").textContent = description;
+}
+
+function showEvaluation(result) {
+  const review = result.priorities[0];
+  const feed = result.rain_input;
+  byId("next").textContent = mm(review.rain.next_hour_rain_mm);
+  byId("nextTime").textContent = feed.forecast
+    ? time(feed.forecast.valid_from) + " to " + time(feed.forecast.valid_through) + " · Open-Meteo"
+    : "Open-Meteo forecast unavailable.";
+  byId("past").textContent = mm(review.rain.estimated_last_hour_rain_mm);
+  byId("pastTime").textContent = feed.estimated_recent
+    ? "Hour ending " + time(feed.estimated_recent.through) + " · Open-Meteo"
+    : "Open-Meteo estimate unavailable.";
+  const threeHour = review.rain.last_180m_rain_mm ?? review.rain.estimated_last_180m_rain_mm;
+  byId("threeHour").textContent = mm(threeHour);
+  byId("threeHourTime").textContent = review.rain.last_180m_rain_mm != null
+    ? "Measured gauge total" : feed.estimated_recent ? "Estimated · same period as last-hour estimate" : "Open-Meteo estimate unavailable.";
+  showGauges(result.gauge);
+  const weather = [result.forecast_error, result.gauge.message];
+  state.rainNeedsRetry = weather.some(Boolean);
+  if (state.rainNeedsRetry) weather.push("FloodFront will retry shortly.");
+  if (feed.forecast) weather.push("Weather fetched " + time(feed.forecast.fetched_at) + ".");
+  if (review.rain.last_hour_rain_mm != null) {
+    weather.push("Measured hour ending " + time(feed.observed.through) + " recorded " +
+      mm(review.rain.last_hour_rain_mm) + ".");
+  }
+  byId("weatherState").textContent = weather.filter(Boolean).join(" ") || "Rain feeds checked.";
+  byId("decision").textContent = labels[review.priority];
+  byId("decision").dataset.priority = review.priority;
+  const riskModel = review.flood_risk_model;
+  const modelName = {
+    loaded_weak_label_demo_model: "Weak-label demo model (trained on unconfirmed Hyderabad reports and proxy dry hours, not validated)",
+    loaded_simulated_pipeline_model: "SIMULATED-data pipeline model (real gauge rain, made-up flood labels; shows the pipeline only, not real flood prediction)",
+  }[result.flood_model_status] || "Historical model";
+  if (riskModel?.ranking_score != null) {
+    byId("riskModelState").textContent = modelName + " ranking score: " + riskModel.ranking_score.toFixed(3) +
+      " (uncalibrated; not a probability).";
+  } else if (riskModel?.status === "insufficient_data") {
+    byId("riskModelState").textContent = modelName + " not scored. Missing: " + riskModel.missing_inputs.join(", ") + ".";
+  } else {
+    byId("riskModelState").textContent = "No historical flood-risk model is loaded. The recommendation uses the rainfall watch and camera evidence.";
+  }
+  byId("action").textContent = review.action;
+  byId("reasons").replaceChildren(...review.reasons.map((reason) => {
+    const item = document.createElement("li");
+    item.textContent = reason;
+    return item;
+  }));
+}
+
+async function refreshRain(force = false) {
+  if (!byId("location").checkValidity()) return;
+  state.weatherRequest?.abort();
+  const controller = new AbortController();
+  state.weatherRequest = controller;
+  byId("refresh").textContent = "Checking rain…";
+  byId("refresh").disabled = true;
+  try {
+    const result = await json("/api/live", {
+      method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        site_id: byId("siteId").value.trim(), site_name: byId("siteName").value.trim(),
+        latitude: byId("latitude").valueAsNumber, longitude: byId("longitude").valueAsNumber,
+        station_id: byId("station").value || null, camera: state.camera, refresh: force,
+        known_hotspot: byId("hotspot").value === "" ? null : byId("hotspot").value === "yes",
+      }),
+    });
+    if (state.weatherRequest === controller) showEvaluation(result);
+  } catch (error) {
+    if (error.name !== "AbortError" && state.weatherRequest === controller) {
+      state.rainNeedsRetry = true;
+      byId("weatherState").textContent = error.message + " FloodFront will retry shortly.";
+      byId("decision").textContent = "Live refresh unavailable";
+      delete byId("decision").dataset.priority;
+      byId("action").textContent = "";
+      byId("reasons").replaceChildren();
+    }
+  } finally {
+    if (state.weatherRequest === controller) {
+      state.weatherRequest = null;
+      byId("refresh").textContent = "Refresh rain";
+      byId("refresh").disabled = false;
+    }
+  }
+}
+
+async function analyze(image, version, live) {
+  if (state.task) return;
+  state.task = version;
+  try {
+    const result = await json("/api/frame?road_percent=" + byId("road").value, { method: "POST", body: image });
+    if (state.frameVersion !== version) return;
+    byId("overlay").src = result.overlay;
+    byId("resultView").hidden = false;
+    const share = (100 * result.camera.water_fraction).toFixed(1) + "%";
+    const people = result.people?.status === "ok"
+      ? " People: " + result.people.people_count + " in frame (range " + result.people.people_count_low + "-" +
+        result.people.people_count_high + "), " + result.people.people_in_road_area + " in the road area (orange boxes)."
+      : " People counter not installed.";
+    byId("cameraState").textContent = (live
+      ? "Latest frame at " + time(result.camera.captured_at) + " · " + share + " of the selected area marked as water."
+      : "Photo test · " + share + " of the selected area marked as water.") + people;
+    if (live) {
+      state.camera = result.camera;
+      if (!state.weatherRequest) void refreshRain();
+    }
+  } catch (error) {
+    if (state.frameVersion === version) {
+      byId("cameraState").textContent = "Camera analysis unavailable. " + error.message;
+      if (live) { state.camera = null; if (!state.weatherRequest) void refreshRain(); }
+    }
+  } finally {
+    state.task = null;
+    if (state.photo && state.frameVersion !== version) void analyze(state.photo, state.frameVersion, false);
+  }
+}
+
+function captureFrame() {
+  const video = byId("video");
+  if (!state.stream || state.task || !video.videoWidth) return;
+  const version = state.frameVersion;
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob((blob) => {
+    if (blob && state.stream && version === state.frameVersion) void analyze(blob, version, true);
+  }, "image/jpeg", 0.85);
+}
+
+function stopCamera() {
+  state.frameVersion++;
+  state.stream?.getTracks().forEach((track) => track.stop());
+  state.stream = null;
+  state.camera = null;
+  byId("video").srcObject = null;
+  byId("liveView").hidden = true;
+  byId("resultView").hidden = true;
+  byId("start").disabled = false;
+  byId("stop").disabled = true;
+  byId("cameraState").textContent = "Camera off. Images stay on this laptop.";
+  void refreshRain();
+}
+
+byId("start").addEventListener("click", async () => {
+  const version = ++state.frameVersion;
+  state.photo = null;
+  byId("image").value = "";
+  byId("resultView").hidden = true;
+  byId("start").disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Open the demo using its local address in your browser.");
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 } }, audio: false });
+    if (state.frameVersion !== version) { stream.getTracks().forEach((track) => track.stop()); return; }
+    state.stream = stream;
+    stream.getVideoTracks()[0].addEventListener("ended", stopCamera);
+    byId("video").srcObject = stream;
+    byId("liveView").hidden = false;
+    byId("stop").disabled = false;
+    byId("cameraState").textContent = "Camera on. Waiting for the first frame.";
+  } catch (error) {
+    if (state.frameVersion === version) {
+      byId("start").disabled = false;
+      byId("cameraState").textContent = error.name === "NotAllowedError"
+        ? "Camera access needs permission in your browser."
+        : "Could not start the camera. " + error.message;
+    }
+  }
+});
+byId("stop").addEventListener("click", stopCamera);
+byId("image").addEventListener("change", (event) => {
+  const file = event.currentTarget.files[0];
+  if (!file) return;
+  stopCamera();
+  state.photo = file;
+  byId("cameraState").textContent = "Checking the photo locally.";
+  void analyze(file, state.frameVersion, false);
+});
+byId("road").addEventListener("input", (event) => {
+  byId("roadValue").textContent = event.currentTarget.value + "%";
+  byId("marker").style.top = (100 - Number(event.currentTarget.value)) + "%";
+});
+byId("road").addEventListener("change", () => {
+  state.frameVersion++;
+  state.camera = null;
+  if (state.stream) void refreshRain();
+  if (state.photo) void analyze(state.photo, state.frameVersion, false);
+});
+// Places with public waterlogging reports in June-Sept 2026 (Hyderabad Urban Observatory).
+// "listed" = named as a location on the GHMC / Traffic Police 116-point list (checked by name).
+const PRESETS = [{"id": "hyd-ameenpur", "name": "Ameenpur, Hyderabad", "lat": 17.5317, "lon": 78.3157, "listed": false}, {"id": "hyd-ameerpet", "name": "Ameerpet, Hyderabad", "lat": 17.4487, "lon": 78.4515, "listed": true}, {"id": "hyd-anjaiah-nagar", "name": "Anjaiah Nagar, Hyderabad", "lat": 17.4364, "lon": 78.3752, "listed": false}, {"id": "hyd-doodh-bowli", "name": "Doodh Bowli, Hyderabad", "lat": 17.3637, "lon": 78.4564, "listed": false}, {"id": "hyd-izzath-nagar", "name": "Izzath Nagar, Hyderabad", "lat": 17.4618, "lon": 78.3669, "listed": false}, {"id": "hyd-jubilee-hills", "name": "Jubilee Hills, Hyderabad", "lat": 17.4239, "lon": 78.4282, "listed": true}, {"id": "hyd-karwan", "name": "Karwan, Hyderabad", "lat": 17.3768, "lon": 78.4289, "listed": false}, {"id": "hyd-katedan", "name": "Katedan, Hyderabad", "lat": 17.313, "lon": 78.433, "listed": false}, {"id": "hyd-krishna-nagar", "name": "Krishna Nagar, Hyderabad", "lat": 17.4333, "lon": 78.4261, "listed": false}, {"id": "hyd-madhapur", "name": "Madhapur, Hyderabad", "lat": 17.4598, "lon": 78.3848, "listed": false}, {"id": "hyd-maktha-mahabubpet", "name": "Maktha Mahabubpet, Hyderabad", "lat": 17.5178, "lon": 78.3567, "listed": false}, {"id": "hyd-miyapur", "name": "Miyapur, Hyderabad", "lat": 17.4991, "lon": 78.3526, "listed": false}, {"id": "hyd-nallagandla", "name": "Nallagandla, Hyderabad", "lat": 17.4298, "lon": 78.3246, "listed": false}, {"id": "hyd-peerzadiguda", "name": "Peerzadiguda, Hyderabad", "lat": 17.4012, "lon": 78.581, "listed": false}, {"id": "hyd-ramgopalpet", "name": "Ramgopalpet, Hyderabad", "lat": 17.4306, "lon": 78.4891, "listed": false}, {"id": "hyd-shaikpet", "name": "Shaikpet, Hyderabad", "lat": 17.4035, "lon": 78.4091, "listed": true}, {"id": "hyd-shastripuram", "name": "Shastripuram, Hyderabad", "lat": 17.3231, "lon": 78.4335, "listed": false}, {"id": "hyd-somajiguda", "name": "Somajiguda, Hyderabad", "lat": 17.4298, "lon": 78.4556, "listed": false}];
+for (const place of PRESETS) byId("preset").add(new Option(place.name, place.id));
+byId("preset").addEventListener("change", (event) => {
+  const place = PRESETS.find((item) => item.id === event.currentTarget.value);
+  if (!place) return;
+  byId("siteId").value = place.id;
+  byId("siteName").value = place.name;
+  byId("latitude").value = place.lat;
+  byId("longitude").value = place.lon;
+  byId("hotspot").value = place.listed ? "yes" : "no";
+  void refreshRain(true);
+});
+byId("location").addEventListener("submit", (event) => { event.preventDefault(); void refreshRain(true); });
+byId("station").addEventListener("change", () => void refreshRain());
+setInterval(captureFrame, 2500);
+setInterval(() => { if (!state.weatherRequest) void refreshRain(); }, 90000);
+setInterval(() => { if (state.rainNeedsRetry && !state.weatherRequest) void refreshRain(); }, 12000);
+void refreshRain();
+</script>
+</body>
+</html>
