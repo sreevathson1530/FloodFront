@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import user_out
+from fastapi import Request
+
 from app.api.deps import ApiError, admin_user
 from app.db import get_db
 from app.models import User, UserSession
@@ -18,7 +20,12 @@ from app.services import audit
 from app.services.security import hash_password, password_problem
 from app.timeutil import utcnow
 
-router = APIRouter(tags=["users"])
+def _accounts_on(request: Request) -> None:
+    if request.app.state.settings.open_access_user:
+        raise ApiError(404, "accounts_off", "This site opens without an account, so there are no user accounts to manage.")
+
+
+router = APIRouter(tags=["users"], dependencies=[Depends(_accounts_on)])
 
 
 @router.get("/users")

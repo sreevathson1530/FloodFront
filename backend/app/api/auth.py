@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import time
 from collections import defaultdict, deque
 from datetime import timedelta
@@ -46,6 +47,8 @@ def user_out(user: User) -> dict:
 @router.post("/auth/login")
 async def login(body: LoginIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     settings = request.app.state.settings
+    if settings.open_access_user:
+        raise ApiError(404, "sign_in_off", "Sign-in is switched off on this site: it opens without an account.")
     username = body.username.strip().lower()
     address = client_address(request)
     failures = _recent_failures(f"{username}|{address}")
@@ -117,6 +120,28 @@ def _from_this_computer(request: Request) -> bool:
     return client in _LOOPBACK and host.lower() in _LOOPBACK and not proxied
 
 
+GUEST_DISPLAY_NAME = "Guest (no sign-in)"
+
+
+async def _open_access_account(db: AsyncSession, username: str) -> User:
+    """The shared account of an open-access site. Created on first use with a password nobody knows
+    (sign-in is off anyway); reactivated if someone deactivated it."""
+    username = username.strip().lower()
+    user = await db.scalar(select(User).where(User.username == username))
+    if user is None:
+        user = User(username=username, display_name=GUEST_DISPLAY_NAME, role="admin", active=True,
+                    password_hash=await asyncio.to_thread(hash_password, secrets.token_urlsafe(32)),
+                    created_at=utcnow())
+        db.add(user)
+        await db.flush()
+        await audit.record(db, actor=None, entity_type="user", entity_id=user.id, action="created_for_open_access",
+                           actor_label="system")
+    elif not user.active or user.role != "admin":
+        user.active = True
+        user.role = "admin"
+    return user
+
+
 @router.post("/auth/logout")
 async def logout(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     token = request.cookies.get(SESSION_COOKIE)
@@ -135,7 +160,13 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
     if user is not None:
         session = await db.get(UserSession, sha256_hex(token or ""))
         return {"user": user_out(user), "expires_at": iso(session.expires_at) if session else None,
-                "org_label": settings.org_label}
+                "org_label": settings.org_label, "open_access": bool(settings.open_access_user)}
+
+    if settings.open_access_user:
+        guest = await _open_access_account(db, settings.open_access_user)
+        expires_at = await _start_session(db, request, response, guest, "opened_without_sign_in")
+        return {"user": user_out(guest), "expires_at": iso(expires_at), "org_label": settings.org_label,
+                "open_access": True}
 
     if settings.dev_auto_login and _from_this_computer(request):
         auto = await db.scalar(select(User).where(User.username == settings.dev_auto_login.strip().lower()))

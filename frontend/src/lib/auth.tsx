@@ -15,6 +15,11 @@ export function useMe() {
   });
 }
 
+/** The site opens without sign-in (OPEN_ACCESS_USER on the server). */
+export function useOpenAccess(): boolean {
+  return useMe().data?.open_access === true;
+}
+
 export function useUser(): User | null {
   return useMe().data?.user ?? null;
 }

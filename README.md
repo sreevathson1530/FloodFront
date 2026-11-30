@@ -99,6 +99,8 @@ The steps:
 
 Live updates there come by polling every 4 s, not over a WebSocket (ARCHITECTURE §14).
 
+The hosted demo also sets `OPEN_ACCESS_USER=guest`: it opens without sign-in, and every visitor shares one account with full access. Never set it on a real install.
+
 ## Tests
 
 ```powershell

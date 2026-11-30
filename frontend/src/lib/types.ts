@@ -26,6 +26,8 @@ export interface MeResponse {
   user: User;
   expires_at: string | null;
   org_label: string;
+  /** the site opens without sign-in: one shared account, no sign-out, no user accounts */
+  open_access?: boolean;
 }
 
 /** Every displayable number arrives like this. A null value always carries a reason code. */

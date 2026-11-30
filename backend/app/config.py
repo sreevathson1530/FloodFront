@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # machine, or with a non-local Host, still have to sign in. Never set it on a shared or real install.
     dev_auto_login: str | None = None
 
+    # OPEN ACCESS (a public demo, decided by the team lead on 30 Nov 2026; ARCHITECTURE §14). A username:
+    # every visitor, from anywhere, is signed in as this one shared account, created on first use with
+    # full access and a password nobody knows. Sign-in and user accounts are switched off. Anyone with the
+    # link can approve alerts, add sensors and gateways, and edit rules; the audit log names this account.
+    open_access_user: str | None = None
+
     # Rain estimates per hotspot from Open-Meteo (free, no key; model output, labelled as such in the UI).
     # Empty = off, and the UI says the rain source is off. Needs internet access from the backend.
     open_meteo_url: str = "https://api.open-meteo.com/v1/forecast"

@@ -6,7 +6,7 @@ import { Age, SeverityChip, StatusChip } from '../../components/chips';
 import { Icon } from '../../components/Icon';
 import { EmptyState, Panel, QueryView } from '../../components/states';
 import { api, ApiError, type Problem } from '../../lib/api';
-import { isAdmin, useUser } from '../../lib/auth';
+import { isAdmin, useOpenAccess, useUser } from '../../lib/auth';
 import { formatDateTime, formatInterval } from '../../lib/format';
 import {
   SEVERITIES,
@@ -38,13 +38,14 @@ const SECTIONS: { key: string; phase?: number }[] = [
 
 export function SettingsPage() {
   const { t } = useTranslation();
+  const openAccess = useOpenAccess();
   return (
     <>
       <PageHeader title={t('nav.settings')} />
       <div className="flex flex-col gap-4 lg:flex-row">
         <nav aria-label={t('settings.sections')} className="shrink-0 lg:w-[180px]">
           <ul className="flex flex-wrap gap-1 lg:flex-col">
-            {SECTIONS.map((s) => (
+            {SECTIONS.filter((s) => !(openAccess && s.key === 'users')).map((s) => (
               <li key={s.key}>
                 <NavLink
                   to={`/console/settings/${s.key}`}
@@ -805,6 +806,8 @@ const ROLES: Role[] = ['wall', 'operator', 'approver', 'admin'];
 export function UsersSettings() {
   const { t } = useTranslation();
   const user = useUser();
+  const openAccess = useOpenAccess();
+  if (openAccess) return <Navigate to="/console/settings" replace />; // no accounts on an open-access site
   if (!isAdmin(user?.role)) return <AdminOnly what={t('settings.users')} />;
   return <UsersAdmin me={user as User} />;
 }

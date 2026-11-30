@@ -555,3 +555,9 @@ Q11, Q12, Q13 and Q17 change only the deck's wording and config values.
   - **Database:** connections come from `DATABASE_URL_UNPOOLED` with `DB_POOL=null` (no pool kept across requests). Libpq-style URLs are converted for asyncpg (`config.async_db_url`).
   - **Sign-in lockout:** it uses `x-real-ip` (`CLIENT_IP_HEADER`). Its counters live in each function instance's memory, so on Vercel it is weaker than on one server.
   - **Not changed:** the local and Docker routes keep the WebSocket and the scheduler. `LIVE_TRANSPORT` defaults to `websocket`.
+- **Open access on the hosted demo (decided by the team lead on 30 Nov 2026; overrides BUILD_PROMPT rule 7 and §11's sign-in there):**
+  - **What it does:** `OPEN_ACCESS_USER=guest` lets every visitor in without signing in, as one shared account, "Guest (no sign-in)". The account has full access, is created on first use and gets a password nobody knows.
+  - **What's switched off:** `/auth/login` and `/users` return 404, and the website hides "Sign out" and the Users section.
+  - **Audit log:** the log still records every action, under that shared account, so it shows what was done but not by whom.
+  - **Risk:** anyone with the link can approve alerts, add sensors, create gateway keys (and post readings with them) and edit rules.
+  - **Where it applies:** only where the setting is on (floodfront.vercel.app). The local, Docker and real installs keep sign-in.

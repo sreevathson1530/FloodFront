@@ -6,7 +6,7 @@ import { Brand, Clock, ConnectionBar, ConnectionPills, Disclaimer, ReplayBanner,
 import { Icon, type IconName } from '../../components/Icon';
 import { ErrorBoundary } from '../../components/states';
 import { api } from '../../lib/api';
-import { useLogout, useUser } from '../../lib/auth';
+import { useLogout, useOpenAccess, useUser } from '../../lib/auth';
 import { useLive } from '../../lib/live';
 import { useMuted, useTheme } from '../../lib/prefs';
 import type { AlertsResponse } from '../../lib/types';
@@ -71,6 +71,7 @@ export function ConsoleShell() {
   const [theme, toggleTheme] = useTheme();
   const [muted, toggleMuted] = useMuted();
   const logout = useLogout();
+  const openAccess = useOpenAccess();
 
   return (
     <div className="flex h-screen min-h-0 flex-col">
@@ -112,10 +113,12 @@ export function ConsoleShell() {
                   <span className="max-w-[160px] truncate font-dense text-[13px] font-semibold text-strong">{user.display_name}</span>
                   <span className="font-dense text-[11px] text-muted">{t(`role.${user.role}`)}</span>
                 </span>
-                <button type="button" className="ff-btn ff-btn-quiet px-2" onClick={() => logout.mutate()} title={t('shell.signOut')}>
-                  <Icon name="logout" size={17} />
-                  <span className="sr-only">{t('shell.signOut')}</span>
-                </button>
+                {openAccess ? null : (
+                  <button type="button" className="ff-btn ff-btn-quiet px-2" onClick={() => logout.mutate()} title={t('shell.signOut')}>
+                    <Icon name="logout" size={17} />
+                    <span className="sr-only">{t('shell.signOut')}</span>
+                  </button>
+                )}
               </span>
             ) : null}
           </div>
