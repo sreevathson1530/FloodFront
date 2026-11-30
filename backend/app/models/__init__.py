@@ -316,3 +316,47 @@ class SettingKV(Base):
     value: Mapped[Any] = mapped_column(JSONB)
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
     updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class ModelReview(Base):
+    """One ranked review from the AI team's model service (/v1/review), for every hotspot at once."""
+
+    __tablename__ = "model_reviews"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    received_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    as_of: Mapped[datetime] = mapped_column(TS)
+    valid_through: Mapped[datetime | None] = mapped_column(TS, default=None)
+    trigger: Mapped[str] = mapped_column(String(16))  # schedule | manual
+    flood_model_status: Mapped[str | None] = mapped_column(String(64), default=None)
+    flood_model_provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
+    thresholds_note: Mapped[str | None] = mapped_column(Text, default=None)
+    # The model's own per-site results, with our hotspot_id added: [{hotspot_id, rank, priority, ...}]
+    priorities: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class CameraCheck(Base):
+    """Numbers from one photo sent to the model service (/v1/frame). The photo itself is never stored."""
+
+    __tablename__ = "camera_checks"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    received_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    hotspot_id: Mapped[str | None] = mapped_column(ForeignKey("hotspots.hotspot_id", ondelete="SET NULL"), default=None)
+    source: Mapped[str] = mapped_column(String(16))  # camera (taken in the page) | upload (taken time unknown)
+    captured_at: Mapped[datetime | None] = mapped_column(TS, default=None)
+    road_percent: Mapped[int] = mapped_column(Integer)
+    model_version: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(64))
+    region: Mapped[str] = mapped_column(String(32))
+    water_fraction: Mapped[float] = mapped_column(Float)
+    image_width: Mapped[int | None] = mapped_column(Integer, default=None)
+    image_height: Mapped[int | None] = mapped_column(Integer, default=None)
+    people_status: Mapped[str] = mapped_column(String(32))
+    people_model: Mapped[str | None] = mapped_column(String(128), default=None)
+    people_count: Mapped[int | None] = mapped_column(Integer, default=None)
+    people_count_low: Mapped[int | None] = mapped_column(Integer, default=None)
+    people_count_high: Mapped[int | None] = mapped_column(Integer, default=None)
+    people_in_road_area: Mapped[int | None] = mapped_column(Integer, default=None)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    origin: Mapped[str] = mapped_column(String(64))

@@ -14,7 +14,9 @@ from app.timeutil import iso
 
 SENSOR_INGEST = "sensor_ingest"
 RAIN = "open_meteo_rain"
-LABELS = {SENSOR_INGEST: "Sensor ingest (gateways to backend)", RAIN: "Rain estimates (Open-Meteo)"}
+MODEL = "model_service"
+LABELS = {SENSOR_INGEST: "Sensor ingest (gateways to backend)", RAIN: "Rain estimates (Open-Meteo)",
+          MODEL: "AI model service"}
 MAX_ERRORS = 50
 MAX_UNKNOWN_NODES = 50
 

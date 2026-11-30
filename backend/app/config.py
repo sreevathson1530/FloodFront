@@ -23,8 +23,13 @@ class Settings(BaseSettings):
     db_pool: Literal["queue", "null"] = "queue"
     # Optional schema to use instead of public (tests use a throwaway schema per run).
     db_schema: str | None = None
-    # Base URL of the AI team's model service (BUILD_PROMPT §7). Unset = "Model not connected".
+    # Base URL of the AI team's model service (model-service/, contract in model-service/API_GUIDE.md).
+    # Unset = "Model not connected" everywhere, and nothing else changes.
     model_service_url: str | None = None
+    # The service's access token (its FLOODFRONT_API_TOKEN). Kept on the server; never sent to browsers.
+    model_service_token: str | None = None
+    # How often the ranked risk review runs for every hotspot.
+    model_review_s: int = 600
 
     session_hours: int = 8
     wall_session_days: int = 30

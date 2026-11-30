@@ -7,7 +7,7 @@ import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 
-from app.services import health, node_status, rain
+from app.services import health, model_service, node_status, rain
 from app.timeutil import utcnow
 
 log = logging.getLogger("floodfront.jobs")
@@ -38,6 +38,15 @@ async def refresh_rain(app: FastAPI) -> None:
         log.exception("rain refresh failed")
 
 
+async def run_model_review(app: FastAPI) -> None:
+    try:
+        await model_service.run_review(app.state.sessionmaker, app.state.settings, app.state.hub)
+    except model_service.ModelServiceError as exc:
+        log.warning("model review failed: %s %s", exc.code, exc.message)
+    except Exception:
+        log.exception("model review failed")
+
+
 def start(app: FastAPI) -> AsyncIOScheduler:
     settings = app.state.settings
     scheduler = AsyncIOScheduler(timezone="UTC")
@@ -46,6 +55,9 @@ def start(app: FastAPI) -> AsyncIOScheduler:
     scheduler.add_job(send_heartbeat, "interval", seconds=settings.ws_heartbeat_s, args=[app], id="ws-heartbeat", **common)
     if settings.open_meteo_url:
         scheduler.add_job(refresh_rain, "interval", seconds=settings.rain_refresh_s, args=[app], id="rain",
+                          next_run_time=utcnow(), max_instances=1, coalesce=True, misfire_grace_time=60)
+    if settings.model_service_url and settings.model_service_token:
+        scheduler.add_job(run_model_review, "interval", seconds=settings.model_review_s, args=[app], id="model-review",
                           next_run_time=utcnow(), max_instances=1, coalesce=True, misfire_grace_time=60)
     scheduler.start()
     return scheduler

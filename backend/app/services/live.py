@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.models import LiveEvent, SettingKV
-from app.services import node_status, rain
+from app.services import model_service, node_status, rain
 from app.services.pubsub import Hub
 from app.timeutil import iso, utcnow
 
@@ -70,6 +70,9 @@ async def _claim_due_jobs(db: AsyncSession, settings: Settings, now: datetime) -
         due.append("sweep")
     if settings.open_meteo_url and _since(state, "rain", now) >= settings.rain_refresh_s:
         due.append("rain")
+    if (settings.model_service_url and settings.model_service_token
+            and _since(state, "model", now) >= settings.model_review_s):
+        due.append("model")
     if _since(state, "prune", now) >= PRUNE_EVERY_S:
         due.append("prune")
     if due:
@@ -95,6 +98,8 @@ async def run_due_jobs(sessionmaker: async_sessionmaker[AsyncSession], settings:
                 await node_status.sweep(sessionmaker, hub, now)
             elif job == "rain":
                 await rain.refresh(sessionmaker, settings, hub)
+            elif job == "model":
+                await model_service.run_review(sessionmaker, settings, hub)
             elif job == "prune":
                 async with sessionmaker() as db:
                     newest = await db.scalar(select(func.max(LiveEvent.id)))

@@ -56,11 +56,19 @@ def ingest_state(row: Any, now: datetime, min_interval_s: int) -> str:
     return "stale"
 
 
-def model_status(settings: Settings) -> dict[str, Any]:
-    if not settings.model_service_url:
+async def model_status(db: AsyncSession, settings: Settings, now: datetime) -> dict[str, Any]:
+    """From the last calls to the model service (reviews and photo checks), not a call per heartbeat."""
+    if not (settings.model_service_url and settings.model_service_token):
         return {"state": "never_connected", "reason": "MODEL_NOT_CONFIGURED"}
-    # The model client (health polling every 5 s) is Phase 4.
-    return {"state": "never_connected", "reason": "MODEL_CLIENT_NOT_BUILT"}
+    row = await integrations.get_row(db, integrations.MODEL)
+    state = ingest_state(row, now, settings.model_review_s)
+    out: dict[str, Any] = {"state": state, "last_message_at": iso(row.last_message_at) if row else None,
+                           "last_errors": (row.last_errors or [])[:5] if row else []}
+    if state == "never_connected":
+        out["reason"] = "MODEL_NOT_CALLED_YET"
+    elif state == "error":
+        out["reason"] = (row.last_errors[0].get("code") if row and row.last_errors else None) or "MODEL_ERROR"
+    return out
 
 
 async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detail: bool = False) -> dict[str, Any]:
@@ -77,7 +85,7 @@ async def snapshot(db: AsyncSession, settings: Settings, now: datetime, *, detai
         "db": {"state": "connected"},
         "sensors": {"state": sensors_state, "last_message_at": iso(row.last_message_at) if row else None},
         "gateways": gw_views,
-        "model": model_status(settings),
+        "model": await model_status(db, settings, now),
         "cameras": {"state": "never_connected", "reason": "NO_CAMERAS"},
         "nodes": {"online": online, "total": node_total},
         "rain": await rain_status(db, settings, now),

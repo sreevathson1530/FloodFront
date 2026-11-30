@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import alerts, auth, gateways, hotspots, ingest, live, nodes, rules, system, users, ws
+from app.api import alerts, auth, gateways, hotspots, ingest, live, model, nodes, rules, system, users, ws
 from app.api.deps import ApiError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
@@ -33,7 +33,8 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    # camera=(self): the Cameras page can take a photo for the water and people check.
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
     "Content-Security-Policy": (
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
         "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
@@ -148,7 +149,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
         app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True,
                            allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Gateway-Key"])
 
-    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots, live):
+    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots, live, model):
         app.include_router(module.router, prefix="/api/v1")
     app.include_router(ws.router)
 
