@@ -193,3 +193,14 @@ def test_a_camera_photo_feeds_the_next_review_but_an_upload_does_not(admin):
     assert camera["water_fraction"] == 0.39 and camera["people_in_road_area"] == 1
     events = admin.get("/api/v1/audit").json()["events"]
     assert any(e["entity_type"] == "camera_check" for e in events)
+
+
+@requires_db
+def test_a_wall_screen_cannot_read_model_detail(client):
+    from conftest import add_user, login
+
+    add_user(client, "wall1", "wall")
+    login(client, "wall1")
+    assert client.get("/api/v1/model/review").status_code == 403
+    assert client.get("/api/v1/camera-checks").status_code == 403
+

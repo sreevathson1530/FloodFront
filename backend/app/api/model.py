@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import ApiError, any_user, console_user
+# Console accounts only: a wall screen is a lower-trust kiosk and gets no model detail or error text.
+from app.api.deps import ApiError, console_user
 from app.db import get_db
 from app.models import CameraCheck, Hotspot, ModelReview, User
 from app.services import integrations, model_service
@@ -53,7 +54,7 @@ def check_view(c: CameraCheck, name: str | None) -> dict[str, Any]:
 
 
 @router.get("/model/review")
-async def latest_review(request: Request, user: User = Depends(any_user), db: AsyncSession = Depends(get_db)):
+async def latest_review(request: Request, user: User = Depends(console_user), db: AsyncSession = Depends(get_db)):
     settings = request.app.state.settings
     row = await db.scalar(select(ModelReview).order_by(ModelReview.received_at.desc()).limit(1))
     status = await integrations.get_row(db, integrations.MODEL)
@@ -131,7 +132,7 @@ async def create_check(body: CameraCheckIn, request: Request, user: User = Depen
 
 
 @router.get("/camera-checks")
-async def list_checks(limit: int = Query(30, ge=1, le=200), user: User = Depends(any_user),
+async def list_checks(limit: int = Query(30, ge=1, le=200), user: User = Depends(console_user),
                       db: AsyncSession = Depends(get_db)):
     rows = (await db.execute(select(CameraCheck, Hotspot.name)
                              .outerjoin(Hotspot, Hotspot.hotspot_id == CameraCheck.hotspot_id)
