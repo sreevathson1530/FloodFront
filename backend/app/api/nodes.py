@@ -17,7 +17,7 @@ from app.models import Hotspot, Node, SensorPacketRaw, SensorReading, User
 from app.schemas.api import NodeCreate, NodePatch
 from app.services import audit
 from app.services.views import (
-    depth_thresholds, latest_readings, node_config, node_view, packet_loss, turbidity_basis, turbidity_mv,
+    depth_thresholds, latest_readings, node_config, node_view, packet_loss, ph_value, turbidity_basis, turbidity_mv,
 )
 from app.timeutil import iso, utcnow
 
@@ -129,6 +129,7 @@ async def node_readings(
             {"t": iso(r.observed_at), "depth_cm": r.depth_cm, "depth_reason": r.depth_reason, "plotted": r.plotted,
              "rise_cm_per_min": r.rise_cm_per_min, "projected_min_to_unsafe": r.projected_min_to_unsafe,
              "temp_c": r.temp_c, "turbidity_mv": turbidity_mv(node, r.turbidity_pin_mv), "battery_mv": r.battery_mv,
+             "ph": ph_value(node, r.ph_pin_mv)[0],
              "rain_mm_15": r.rain_mm_15, "flags": list(r.flags or [])}
             for r in rows
         ]
@@ -146,6 +147,7 @@ async def node_readings(
             # temperature and turbidity do not depend on the depth checks, so every reading counts
             func.avg(SensorReading.temp_c).label("temp_mean"),
             func.avg(SensorReading.turbidity_pin_mv).label("turbidity_pin_mean"),
+            func.avg(SensorReading.ph_pin_mv).label("ph_pin_mean"),
         )
         .where(*base)
         .group_by(bucket)
@@ -156,8 +158,10 @@ async def node_readings(
     out["bucket_s"] = bucket_s
     out["points"] = [
         {"t": iso(b), "min": mn, "max": mx, "mean": round(me, 2) if me is not None else None, "n": n,
-         "temp_mean": round(tm, 2) if tm is not None else None, "turbidity_mean": turbidity_mv(node, tb)}
-        for b, mn, mx, me, n, tm, tb in rows
+         "temp_mean": round(tm, 2) if tm is not None else None, "turbidity_mean": turbidity_mv(node, tb),
+         # pH is a straight line in millivolts, so the mean of the millivolts converts to the mean pH
+         "ph_mean": ph_value(node, ph)[0]}
+        for b, mn, mx, me, n, tm, tb, ph in rows
     ]
     return out
 

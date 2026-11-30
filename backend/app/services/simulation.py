@@ -45,6 +45,13 @@ CAMERA_EVERY = timedelta(minutes=2)
 KEEP_CAMERA = timedelta(hours=6)
 ORIGIN = "exercise:simulated"  # shows the EXERCISE tag wherever an origin badge is drawn
 
+# The FloodFront node kit, as built: what every simulated node pretends to have fitted.
+KIT = ["esp32_devkit_v1", "jsn_sr04t", "ds18b20", "ph_4502c", "sen0189", "sx1278", "oled_ssd1306", "leds",
+       "buzzer", "mg995_servo", "psu_5v"]
+DIVIDER = 1.5  # 1 kΩ over 2 kΩ: the 5 V outputs of the pH and turbidity boards down to the ESP32's 3.3 V
+PH_CAL = {"ph7_mv": 2500.0, "ph4_mv": 3030.0}  # PH-4502C output in the pH 7.0 and 4.0 buffer sachets
+CLEAR_MV = 4100.0  # SEN0189 output in clear water; it falls as the water gets muddier
+
 # Hotspot name, peak water depth (cm). Each node is a sixth of a cycle apart, so some site is always
 # flooding while another drains.
 PLAN = [("Malakpet", 58.0), ("Jubilee Hills", 41.0), ("Saifabad", 33.0), ("Begumpet", 24.0),
@@ -126,15 +133,18 @@ async def setup(db: AsyncSession) -> list[SimNode]:
         gateway_id=GATEWAY_ID, name="SIMULATOR (simulated storm, not hardware)", key_hash=key_hash,
         key_prefix=prefix, created_at=now).on_conflict_do_nothing())
     sims = await plan(db)
+    # Kept up to date on every run, so nodes made before the kit was described pick it up too.
+    kit = {"ultrasonic_model": "JSN-SR04T", "min_range_cm": 25.0, "max_range_cm": 450.0, "rain_mm_per_tip": None,
+           "low_battery_mv": None, "ph_divider_ratio": DIVIDER, "turbidity_divider_ratio": DIVIDER,
+           "ph_calibration": PH_CAL, "hardware": KIT,
+           "notes": "Simulated node for demos: the FloodFront kit, with a storm curve in place of real sensors."}
     for sim in sims:
         spot = sim.hotspot
         await db.execute(pg_insert(Node).values(
             node_id=sim.node_id, name=f"SIM · {spot.name}", lat=spot.lat, lon=spot.lon, hotspot_id=spot.hotspot_id,
-            mount_height_cm=MOUNT_CM, sensor_offset_cm=0.0, ultrasonic_model="simulated (no hardware)",
-            min_range_cm=20.0, max_range_cm=450.0, expected_interval_s=INTERVAL_S, rain_mm_per_tip=MM_PER_TIP,
-            low_battery_mv=3300, notes="Simulated node for demos. Its readings are a storm curve, not a sensor.",
-            status="never_seen", low_battery=False, created_at=now, updated_at=now,
-        ).on_conflict_do_nothing())
+            mount_height_cm=MOUNT_CM, sensor_offset_cm=0.0, status="never_seen", low_battery=False,
+            created_at=now, updated_at=now, expected_interval_s=INTERVAL_S, **kit,
+        ).on_conflict_do_update(index_elements=[Node.node_id], set_=kit))
     return sims
 
 
@@ -143,16 +153,19 @@ def packet(sim: SimNode, now: datetime) -> SensorPacketV1:
     t = clock % CYCLE_S
     wobble = 0.4 * math.sin(clock / 37.0) + 0.25 * math.sin(clock / 11.0)
     depth = max(0.0, sim.peak_cm * water_level(t) + (wobble if water_level(t) > 0 else 0.0))
-    rain_mm = rain_between(sim.offset_s, now - timedelta(seconds=t), now)
+    level = water_level(t)
+    # Flood water: rain dilutes it (pH drifts down from 7.3) and it carries silt (turbidity voltage falls).
+    ph = 7.3 - 0.5 * level + 0.03 * math.sin(clock / 53.0)
+    ph_mv = PH_CAL["ph7_mv"] - (ph - 7.0) * (PH_CAL["ph4_mv"] - PH_CAL["ph7_mv"]) / 3.0
+    turbidity_mv = CLEAR_MV - 1500.0 * level * min(1.0, sim.peak_cm / 40.0) + 15.0 * math.sin(clock / 29.0)
     return SensorPacketV1.model_validate({
         "schema": "floodfront.sensor.v1", "node_id": sim.node_id,
         "boot_count": int(clock // CYCLE_S), "seq": int(t // INTERVAL_S), "fw": "simulated",
         "readings": {
             "us_distance_cm": round(MOUNT_CM - depth, 1),
             "temp_c": round(27.5 - 3.0 * water_level(t) + 0.2 * math.sin(clock / 300.0), 2),
-            "rain_tips_total": int(rain_mm / MM_PER_TIP),
-            "float_wet": depth >= 5.0,
-            "battery_mv": int(3950 - (t / CYCLE_S) * 60),
+            "ph_pin_mv": round(ph_mv / DIVIDER, 1),
+            "turbidity_pin_mv": round(turbidity_mv / DIVIDER, 1),
         },
         "link": {"rssi_dbm": round(-78 + 6 * math.sin(clock / 90.0), 1), "snr_db": 8.5, "gateway_id": GATEWAY_ID},
         "gateway_received_at": now.isoformat(),

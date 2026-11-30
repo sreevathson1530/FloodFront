@@ -124,6 +124,7 @@ function appendReading(old: ReadingsResponse | undefined, r: Reading | null): Re
     projected_min_to_unsafe: r.projected_min_to_unsafe,
     temp_c: r.temp_c,
     turbidity_mv: r.turbidity_mv,
+    ph: r.ph ?? null,
     battery_mv: r.battery_mv,
     rain_mm_15: r.rain_mm_15,
     flags: r.flags,

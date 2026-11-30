@@ -193,7 +193,7 @@ async def ingest_packet(
         unsafe_depth_cm=unsafe, temp_c=rd.temp_c, rain_tips_total=rd.rain_tips_total,
         rain_tips_delta=out.rain_tips_delta, rain_mm_15=out.rain_mm_15, rain_mm_60=out.rain_mm_60,
         rain_reason=out.rain_reason, float_wet=rd.float_wet, battery_mv=rd.battery_mv,
-        turbidity_pin_mv=rd.turbidity_pin_mv,
+        turbidity_pin_mv=rd.turbidity_pin_mv, ph_pin_mv=rd.ph_pin_mv,
         rssi_dbm=pkt.link.rssi_dbm if pkt.link else None, snr_db=pkt.link.snr_db if pkt.link else None,
         flags=time_flags + out.flags, plotted=out.plotted,
     )

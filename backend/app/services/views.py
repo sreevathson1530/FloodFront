@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.models import Alert, AlertRule, Node, SensorPacketRaw, SensorReading, User
-from app.services.derive import NO_SENSOR, TOO_FEW_POINTS, packet_loss_pct
+from app.services.derive import NO_SENSOR, NOT_CALIBRATED, OUT_OF_RANGE, TOO_FEW_POINTS, packet_loss_pct
 from app.timeutil import iso
 
 NEVER_SEEN = "NEVER_SEEN"
@@ -60,11 +60,25 @@ def turbidity_mv(node: Node, pin_mv: float | None) -> float | None:
     return round(pin_mv * (node.turbidity_divider_ratio or 1.0), 1)
 
 
+def ph_value(node: Node, pin_mv: float | None) -> tuple[float | None, str | None]:
+    """pH from the PH-4502C: the pin voltage times the divider ratio, then the straight line through
+    the node's two buffer readings, {"ph7_mv": ..., "ph4_mv": ...} (sensor output, millivolts)."""
+    if pin_mv is None:
+        return None, NO_SENSOR
+    cal = node.ph_calibration or {}
+    p7, p4 = cal.get("ph7_mv"), cal.get("ph4_mv")
+    if not isinstance(p7, (int, float)) or not isinstance(p4, (int, float)) or p7 == p4:
+        return None, NOT_CALIBRATED
+    mv = pin_mv * (node.ph_divider_ratio or 1.0)
+    ph = 7.0 - 3.0 * (mv - p7) / (p4 - p7)  # the buffers fix the line: p7 -> 7.0, p4 -> 4.0
+    return (round(ph, 2), None) if 0.0 <= ph <= 14.0 else (None, OUT_OF_RANGE)
+
+
 def node_values(node: Node, r: SensorReading | None, loss: float | None) -> dict[str, Any]:
     interval = node.expected_interval_s
     if r is None:
         units = {"depth": "cm", "rise": "cm/min", "projected": "min", "distance": "cm", "temp": "°C",
-                 "turbidity": "mV", "rain_15": "mm", "rain_60": "mm", "battery": "mV", "rssi": "dBm", "snr": "dB",
+                 "turbidity": "mV", "ph": "pH", "rain_15": "mm", "rain_60": "mm", "battery": "mV", "rssi": "dBm", "snr": "dB",
                  "packet_loss": "%"}
         values = {k: envelope(None, u, NEVER_SEEN, "live", None, interval) for k, u in units.items()}
         values["turbidity"]["basis"] = turbidity_basis(node)
@@ -74,6 +88,7 @@ def node_values(node: Node, r: SensorReading | None, loss: float | None) -> dict
         return envelope(value, unit, reason, r.origin, r.observed_at, interval, **extra)
 
     turbidity = turbidity_mv(node, r.turbidity_pin_mv)
+    ph, ph_reason = ph_value(node, r.ph_pin_mv)
     return {
         "depth": env(r.depth_cm, "cm", r.depth_reason),
         "rise": env(r.rise_cm_per_min, "cm/min", r.rise_reason),
@@ -81,6 +96,7 @@ def node_values(node: Node, r: SensorReading | None, loss: float | None) -> dict
         "distance": env(r.distance_cm, "cm", _or(r.distance_cm, NO_SENSOR)),
         "temp": env(r.temp_c, "°C", _or(r.temp_c, NO_SENSOR)),
         "turbidity": env(turbidity, "mV", _or(turbidity, NO_SENSOR), basis=turbidity_basis(node)),
+        "ph": env(ph, "pH", ph_reason),
         "rain_15": env(r.rain_mm_15, "mm", r.rain_reason),
         "rain_60": env(r.rain_mm_60, "mm", r.rain_reason),
         "battery": env(r.battery_mv, "mV", _or(r.battery_mv, NO_SENSOR)),
@@ -107,6 +123,7 @@ def reading_view(r: SensorReading, node: Node) -> dict[str, Any]:
         "rain_mm_60": r.rain_mm_60, "rain_reason": r.rain_reason, "float_wet": r.float_wet,
         "battery_mv": r.battery_mv, "rssi_dbm": r.rssi_dbm, "snr_db": r.snr_db,
         "turbidity_pin_mv": r.turbidity_pin_mv, "turbidity_mv": turbidity_mv(node, r.turbidity_pin_mv),
+        "ph_pin_mv": r.ph_pin_mv, "ph": ph_value(node, r.ph_pin_mv)[0],
         "flags": list(r.flags or []), "plotted": r.plotted,
     }
 
@@ -141,6 +158,7 @@ def node_view(node: Node, r: SensorReading | None, loss: float | None, *, detail
         "calibrated": node.mount_height_cm is not None,
         "gauge_top_cm": gauge_top_cm(node),
         "low_battery": node.low_battery,
+        "hardware": list(node.hardware) if node.hardware is not None else None,
         "flags": list(r.flags or []) if r else [],
         "values": node_values(node, r, loss),
         "latest_reading": reading_view(r, node) if r else None,

@@ -11,7 +11,9 @@ import { CamerasPage } from './pages/console/Cameras';
 import { ForecastPage } from './pages/console/Forecast';
 import { HealthPage } from './pages/console/Health';
 import { AccuracyPage } from './pages/console/Accuracy';
-import { NotBuiltPage } from './pages/console/NotBuilt';
+import { OverlayPage } from './pages/console/Overlay';
+import { ReplayPage } from './pages/console/Replay';
+import { ResourcesPage } from './pages/console/Resources';
 import { OverviewPage } from './pages/console/Overview';
 import { SensorDetailPage } from './pages/console/SensorDetail';
 import { SensorsPage } from './pages/console/Sensors';
@@ -89,10 +91,10 @@ export default function App() {
             <Route path="sensors" element={<SensorsPage />} />
             <Route path="sensors/:nodeId" element={<SensorDetailPage />} />
             <Route path="cameras" element={<CamerasPage />} />
-            <Route path="overlay" element={<NotBuiltPage which="overlay" />} />
-            <Route path="resources" element={<NotBuiltPage which="resources" />} />
+            <Route path="overlay" element={<OverlayPage />} />
+            <Route path="resources" element={<ResourcesPage />} />
             <Route path="backtest" element={<AccuracyPage />} />
-            <Route path="replay" element={<NotBuiltPage which="replay" />} />
+            <Route path="replay" element={<ReplayPage />} />
             <Route path="health" element={<HealthPage />} />
             <Route path="settings" element={<SettingsPage />}>
               <Route index element={<Navigate to="nodes" replace />} />

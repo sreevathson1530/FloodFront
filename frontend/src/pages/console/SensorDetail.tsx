@@ -62,7 +62,9 @@ function BackLink() {
   );
 }
 
-const TILES: ValueKey[] = ['distance', 'temp', 'turbidity', 'rain_15', 'rain_60', 'battery', 'rssi', 'snr', 'packet_loss'];
+const TILES: ValueKey[] = ['distance', 'turbidity', 'ph', 'temp', 'rssi', 'snr', 'packet_loss'];
+/** Not part of the node kit (no rain gauge, mains powered): shown only when a node does report them. */
+const EXTRA_TILES: ValueKey[] = ['rain_15', 'rain_60', 'battery'];
 
 function NodeDetail({ data }: { data: NodeDetailResponse }) {
   const { t } = useTranslation();
@@ -125,7 +127,7 @@ function NodeDetail({ data }: { data: NodeDetailResponse }) {
               </div>
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-3 sm:grid-cols-4">
-              {TILES.map((k) => (
+              {[...TILES, ...EXTRA_TILES.filter((k) => hasValue(v[k]))].map((k) => (
                 <div key={k} className="min-w-0">
                   <dt className="font-dense text-[12px] text-muted">{t(`quantity.${k}`)}</dt>
                   <dd>
@@ -147,11 +149,53 @@ function NodeDetail({ data }: { data: NodeDetailResponse }) {
         </div>
       </div>
 
+      <HardwarePanel parts={node.hardware ?? null} />
+
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <CalibrationPanel node={node} />
         <PacketsPanel nodeId={node.node_id} />
       </div>
     </>
+  );
+}
+
+// The FloodFront node kit, grouped by what each part does. Names and roles are in en.ts (hardware.*).
+const KIT_GROUPS: { key: string; parts: string[] }[] = [
+  { key: 'measure', parts: ['jsn_sr04t', 'ds18b20', 'sen0189', 'ph_4502c'] },
+  { key: 'warn', parts: ['oled_ssd1306', 'leds', 'buzzer', 'mg995_servo'] },
+  { key: 'brain', parts: ['esp32_devkit_v1', 'sx1278', 'psu_5v'] },
+];
+
+/** Which parts of the kit this node has, and what each one is for. */
+function HardwarePanel({ parts }: { parts: string[] | null }) {
+  const { t, i18n } = useTranslation();
+  if (!parts || parts.length === 0) return null;
+  const fitted = new Set(parts);
+  const known = new Set(KIT_GROUPS.flatMap((g) => g.parts));
+  const other = parts.filter((p) => !known.has(p));
+  const groups = [...KIT_GROUPS.map((g) => ({ key: g.key, parts: g.parts.filter((p) => fitted.has(p)) })), { key: 'other', parts: other }]
+    .filter((g) => g.parts.length);
+  return (
+    <Panel title={t('hardware.title')}>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
+        {groups.map((g) => (
+          <section key={g.key} className="min-w-0">
+            <h3 className="mb-2 font-dense text-[12px] text-muted">{t(`hardware.group.${g.key}`)}</h3>
+            <ul className="flex flex-col gap-2.5">
+              {g.parts.map((p) => (
+                <li key={p} className="min-w-0">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-[13px] font-semibold text-strong">{i18n.exists(`hardware.part.${p}.name`) ? t(`hardware.part.${p}.name`) : p}</span>
+                    {i18n.exists(`hardware.part.${p}.pin`) ? <span className="ff-code text-[11px] text-muted">{t(`hardware.part.${p}.pin`)}</span> : null}
+                  </span>
+                  {i18n.exists(`hardware.part.${p}.role`) ? <span className="block text-[13px] text-fg">{t(`hardware.part.${p}.role`)}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </Panel>
   );
 }
 

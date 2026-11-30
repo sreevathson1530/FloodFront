@@ -104,7 +104,7 @@ describe('SensorLanes: how big it is now, against the start of the range', () =>
       const option = charts[i].setOption.mock.calls[0][0] as { series: { markLine?: { data: { yAxis: number }[] } }[] };
       return option.series[0].markLine?.data.map((d) => d.yAxis) ?? [];
     };
-    expect(charts).toHaveLength(3);
+    expect(charts).toHaveLength(4); // depth, turbidity, pH, air temperature
     expect(markLineValues(0)).toEqual([15, 2]); // the danger line, then the start-of-range line
     expect(markLineValues(1)).toEqual([4200]); // turbidity: only its start-of-range line
   });
@@ -121,9 +121,9 @@ describe('LanesTable', () => {
     );
     const rows = screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
     expect(rows.map((r) => r.slice(1))).toEqual([
-      ['4.0', '—', '27.0'],
-      ['not plotted', '4,200', '27.0'],
-      ['2.0', '4,200', '27.0'],
+      ['4.0', '—', '—', '27.0'],
+      ['not plotted', '4,200', '—', '27.0'],
+      ['2.0', '4,200', '—', '27.0'],
     ]);
     expect(screen.getByText('Newest first: 3 of 3 rows.')).toBeTruthy();
   });

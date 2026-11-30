@@ -148,6 +148,8 @@ class Node(Base):
     ph_calibration: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
     turbidity_calibration: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
     low_battery_mv: Mapped[int | None] = mapped_column(Integer, default=None)
+    # parts of the node kit fitted to this node (keys such as "jsn_sr04t"); null = not recorded
+    hardware: Mapped[list[str] | None] = mapped_column(ARRAY(String(32)), default=None)
     installed_at: Mapped[datetime | None] = mapped_column(TS, default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
     status: Mapped[str] = mapped_column(String(16), default="never_seen")
@@ -206,6 +208,8 @@ class SensorReading(Base):
     battery_mv: Mapped[int | None] = mapped_column(Integer, default=None)
     # millivolts at the ESP32 pin, as sent (§6.2); the divider ratio is applied when read (views.turbidity_mv)
     turbidity_pin_mv: Mapped[float | None] = mapped_column(Float, default=None)
+    # PH-4502C output at the ESP32 pin, millivolts; converted to pH when read (views.ph_value)
+    ph_pin_mv: Mapped[float | None] = mapped_column(Float, default=None)
     rssi_dbm: Mapped[float | None] = mapped_column(Float, default=None)
     snr_db: Mapped[float | None] = mapped_column(Float, default=None)
     flags: Mapped[list[str]] = mapped_column(ARRAY(String(32)), default=list)

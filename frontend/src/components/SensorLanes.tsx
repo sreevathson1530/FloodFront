@@ -35,7 +35,7 @@ const SEV_VAR: Record<Severity, string> = {
 };
 
 /** Plot heights: depth is the story, so its lane is the tallest. */
-const PLOT_H: Record<LaneKey, number> = { depth: 150, turbidity: 86, temp: 86 };
+const PLOT_H: Record<LaneKey, number> = { depth: 150, turbidity: 86, ph: 86, temp: 86 };
 /** Room above the top grid line for its label and a line label, and below the 0 line for its label. */
 const GRID_TOP = 16;
 const GRID_BOTTOM = 10;
@@ -483,12 +483,12 @@ export function LanesTable({ data, fromMs, toMs }: { data: ReadingsResponse; fro
   const { t } = useTranslation();
   const rows = useMemo(() => {
     const s = laneSeries(data);
-    const out: { i: number; t: number; depth: number | null; turbidity: number | null; temp: number | null; hidden: boolean }[] = [];
+    const out: { i: number; t: number; depth: number | null; turbidity: number | null; ph: number | null; temp: number | null; hidden: boolean }[] = [];
     for (let i = s.depth.length - 1; i >= 0; i -= 1) {
       const at = s.depth[i][0];
       if (at < fromMs || at > toMs) continue;
       const hidden = data.mode === 'raw' && !data.points[i].plotted && data.points[i].depth_cm !== null;
-      out.push({ i, t: at, depth: s.depth[i][1], turbidity: s.turbidity[i][1], temp: s.temp[i][1], hidden });
+      out.push({ i, t: at, depth: s.depth[i][1], turbidity: s.turbidity[i][1], ph: s.ph[i][1], temp: s.temp[i][1], hidden });
     }
     return out;
   }, [data, fromMs, toMs]);
@@ -503,6 +503,7 @@ export function LanesTable({ data, fromMs, toMs }: { data: ReadingsResponse; fro
               <th scope="col">{t('lanes.col.time')}</th>
               <th scope="col">{t('lanes.col.depth')}</th>
               <th scope="col">{t('lanes.col.turbidity')}</th>
+              <th scope="col">{t('lanes.col.ph')}</th>
               <th scope="col">{t('lanes.col.temp')}</th>
             </tr>
           </thead>
@@ -512,6 +513,7 @@ export function LanesTable({ data, fromMs, toMs }: { data: ReadingsResponse; fro
                 <td className="ff-num whitespace-nowrap">{formatDateTime(new Date(r.t).toISOString())}</td>
                 <td className="ff-num">{r.hidden ? <span className="text-muted">{t('lanes.notPlotted')}</span> : cell('depth', r.depth)}</td>
                 <td className="ff-num">{cell('turbidity', r.turbidity)}</td>
+                <td className="ff-num">{cell('ph', r.ph)}</td>
                 <td className="ff-num">{cell('temp', r.temp)}</td>
               </tr>
             ))}

@@ -76,9 +76,9 @@ export function SensorsPage() {
                       </th>
                       <th scope="col">{t('quantity.rise')}</th>
                       <th scope="col">{t('quantity.projected')}</th>
+                      <th scope="col">{t('sensors.col.turbidity')}</th>
+                      <th scope="col">{t('sensors.col.ph')}</th>
                       <th scope="col">{t('sensors.col.temp')}</th>
-                      <th scope="col">{t('sensors.col.rain')}</th>
-                      <th scope="col">{t('quantity.battery')}</th>
                       <th scope="col">{t('sensors.col.signal')}</th>
                       <th scope="col">{t('sensors.col.loss')}</th>
                     </tr>
@@ -174,16 +174,13 @@ function NodeRow({ node, thresholds }: { node: NodeView; thresholds: Threshold[]
         <Value env={v.projected} kind="projected" size="sm" />
       </td>
       <td>
+        <Value env={v.turbidity} kind="turbidity" size="sm" />
+      </td>
+      <td>
+        <Value env={v.ph} kind="ph" size="sm" />
+      </td>
+      <td>
         <Value env={v.temp} kind="temp" size="sm" />
-      </td>
-      <td>
-        <div className="flex flex-col gap-1">
-          <Value env={v.rain_15} kind="rain_15" size="sm" stack={false} />
-          <Value env={v.rain_60} kind="rain_60" size="sm" stack={false} />
-        </div>
-      </td>
-      <td>
-        <Value env={v.battery} kind="battery" size="sm" />
       </td>
       <td>
         <div className="flex flex-col gap-1">

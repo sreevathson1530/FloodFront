@@ -95,6 +95,7 @@ const DIGITS: Record<ValueKey, number> = {
   distance: 1,
   temp: 1,
   turbidity: 0,
+  ph: 2,
   rain_15: 1,
   rain_60: 1,
   battery: 0,

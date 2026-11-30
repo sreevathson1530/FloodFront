@@ -2,11 +2,11 @@
 // time axis, each lane comparing its latest value with where it stood at the start of the range.
 import type { ReadingsResponse } from './types';
 
-export type LaneKey = 'depth' | 'turbidity' | 'temp';
-export const LANE_KEYS: readonly LaneKey[] = ['depth', 'turbidity', 'temp'];
+export type LaneKey = 'depth' | 'turbidity' | 'ph' | 'temp';
+export const LANE_KEYS: readonly LaneKey[] = ['depth', 'turbidity', 'ph', 'temp'];
 
-export const LANE_UNIT: Record<LaneKey, string> = { depth: 'cm', turbidity: 'mV', temp: '°C' };
-export const LANE_DIGITS: Record<LaneKey, number> = { depth: 1, turbidity: 0, temp: 1 };
+export const LANE_UNIT: Record<LaneKey, string> = { depth: 'cm', turbidity: 'mV', ph: 'pH', temp: '°C' };
+export const LANE_DIGITS: Record<LaneKey, number> = { depth: 1, turbidity: 0, ph: 2, temp: 1 };
 
 /** [time in ms, value]. A null breaks the line: a missing reading is a gap, never 0. */
 export type LanePoint = [number, number | null];
@@ -20,12 +20,14 @@ export function laneSeries(data: ReadingsResponse): Record<LaneKey, LanePoint[]>
     return {
       depth: data.points.map((p) => [Date.parse(p.t), p.plotted ? p.depth_cm : null]),
       turbidity: data.points.map((p) => [Date.parse(p.t), p.turbidity_mv]),
+      ph: data.points.map((p) => [Date.parse(p.t), p.ph ?? null]),
       temp: data.points.map((p) => [Date.parse(p.t), p.temp_c]),
     };
   }
   return {
     depth: data.points.map((p) => [Date.parse(p.t), p.mean]),
     turbidity: data.points.map((p) => [Date.parse(p.t), p.turbidity_mean]),
+    ph: data.points.map((p) => [Date.parse(p.t), p.ph_mean ?? null]),
     temp: data.points.map((p) => [Date.parse(p.t), p.temp_mean]),
   };
 }

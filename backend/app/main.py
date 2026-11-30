@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import alerts, auth, gateways, hotspots, ingest, live, model, nodes, rules, system, users, ws
+from app.api import alerts, auth, gateways, hotspots, ingest, live, model, nodes, rules, situation, system, users, ws
 from app.api.deps import ApiError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
@@ -149,7 +149,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
         app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True,
                            allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Gateway-Key"])
 
-    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots, live, model):
+    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots, live, model, situation):
         app.include_router(module.router, prefix="/api/v1")
     app.include_router(ws.router)
 

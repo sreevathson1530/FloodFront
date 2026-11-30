@@ -255,3 +255,66 @@ def test_the_simulated_storm_fills_the_screens_through_the_real_pipeline(admin):
     # The storm is a fixed curve: heavy rain mid-cycle, none at the start, water after the rain.
     assert simulation.rain_rate(30 * 60) == simulation.PEAK_RAIN_MM_H and simulation.rain_rate(0) == 0
     assert simulation.water_level(55 * 60) == 1.0 and simulation.water_level(5 * 60) == 0.0
+
+
+def test_overlay_history_and_demo_resources(admin):
+    from datetime import datetime, timezone
+
+    run(admin, _import, admin.app, CSV)
+    run(admin, _storm, admin.app, datetime.now(timezone.utc))
+    h = admin.get("/api/v1/history?minutes=60").json()
+    assert {n["node_id"] for n in h["nodes"]} == {"SIM-01", "SIM-02"} and len(h["hotspots"]) == 2
+    assert all(n["points"] and n["lat"] is not None for n in h["nodes"])
+
+    # No team register yet: outside the demo there are no units, and the page says why.
+    off = admin.get("/api/v1/resources").json()
+    assert off["teams"] == [] and off["reason"] == "NO_TEAMS"
+    admin.app.state.settings.simulation = True
+    try:
+        on = admin.get("/api/v1/resources").json()
+    finally:
+        admin.app.state.settings.simulation = False
+    assert on["teams"] and all(t["origin"].startswith("exercise") for t in on["teams"])
+
+
+def test_km_is_a_great_circle_distance():
+    from app.api.situation import km
+
+    assert abs(km((17.3850, 78.4867), (17.4401, 78.3489)) - 15.8) < 0.5  # Abids to Gachibowli, about 16 km
+
+
+def test_overlay_history_and_demo_resources(admin):
+    from datetime import datetime, timezone
+
+    run(admin, _import, admin.app, CSV)
+    run(admin, _storm, admin.app, datetime.now(timezone.utc))
+    h = admin.get("/api/v1/history?minutes=60").json()
+    assert h["nodes"] and all(n["points"] and n["lat"] is not None for n in h["nodes"])
+    assert len(h["hotspots"]) >= len(h["nodes"])
+
+    # No team register yet: outside the demo there are no units, and the page says why.
+    off = admin.get("/api/v1/resources").json()
+    assert off["teams"] == [] and off["reason"] == "NO_TEAMS"
+    admin.app.state.settings.simulation = True
+    try:
+        on = admin.get("/api/v1/resources").json()
+    finally:
+        admin.app.state.settings.simulation = False
+    assert on["teams"] and all(t["origin"].startswith("exercise") for t in on["teams"])
+
+
+def test_km_is_a_great_circle_distance():
+    from app.api.situation import km
+
+    assert abs(km((17.3850, 78.4867), (17.4401, 78.3489)) - 15.8) < 0.5  # Abids to Gachibowli, about 16 km
+
+
+def test_simulated_nodes_carry_the_kit_and_report_ph(admin):
+    from datetime import datetime, timezone
+
+    run(admin, _import, admin.app, CSV)
+    run(admin, _storm, admin.app, datetime.now(timezone.utc))
+    n = admin.get("/api/v1/nodes/SIM-01").json()["node"]
+    assert "jsn_sr04t" in n["hardware"] and "ph_4502c" in n["hardware"]
+    assert n["values"]["ph"]["unit"] == "pH" and n["values"]["ph"]["value"] is not None
+    assert n["values"]["battery"]["reason"] == "NO_SENSOR"  # mains powered: no battery to report

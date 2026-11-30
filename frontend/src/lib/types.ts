@@ -49,6 +49,7 @@ export type ValueKey =
   | 'distance'
   | 'temp'
   | 'turbidity'
+  | 'ph'
   | 'rain_15'
   | 'rain_60'
   | 'battery'
@@ -84,6 +85,10 @@ export interface Reading {
   turbidity_pin_mv: number | null;
   /** with the node's divider ratio applied (the pin value when no ratio is set) */
   turbidity_mv: number | null;
+  /** as sent: PH-4502C millivolts at the ESP32 pin */
+  ph_pin_mv: number | null;
+  /** with the node's divider and two-buffer calibration applied; null until calibrated */
+  ph: number | null;
   flags: string[];
   plotted: boolean;
 }
@@ -127,6 +132,8 @@ export interface NodeView {
   calibrated: boolean;
   gauge_top_cm: number | null;
   low_battery: boolean;
+  /** parts of the node kit fitted to this node; null when not recorded */
+  hardware?: string[] | null;
   flags: string[];
   values: Record<ValueKey, Envelope>;
   latest_reading: Reading | null;
@@ -163,6 +170,7 @@ export interface RawPoint {
   projected_min_to_unsafe: number | null;
   temp_c: number | null;
   turbidity_mv: number | null;
+  ph?: number | null;
   battery_mv: number | null;
   rain_mm_15: number | null;
   flags: string[];
@@ -177,6 +185,7 @@ export interface BucketPoint {
   n: number;
   temp_mean: number | null;
   turbidity_mean: number | null;
+  ph_mean?: number | null;
 }
 
 interface ReadingsBase {
