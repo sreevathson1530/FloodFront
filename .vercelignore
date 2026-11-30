@@ -15,3 +15,10 @@ data
 docs
 .github
 .githooks
+# The model service ships its code, the two ONNX models and the flood-risk model JSON; not its
+# training data, demo outputs or study PDFs.
+model-service/outputs
+model-service/floodfront_risk/weak_data/*.csv
+model-service/floodfront_risk/weak_data/*.txt
+model-service/floodfront_risk/weak_data/*.geojson
+model-service/floodfront_risk/simulated/*.json

@@ -7,8 +7,36 @@ their readings into depth, rise rate and time-to-unsafe-depth. It raises alerts 
 acknowledge and approve, and shows it all on an operator console and a wall screen within 2 s of
 each packet.
 
-**Status: Phase 1 (live sensor loop).** Forecasts, cameras and action cards come in later phases
-(`docs/ARCHITECTURE.md` §13).
+**Status: Phase 1 (live sensor loop) plus the AI team's models.** The model service in
+`model-service/` ranks every hotspot for review from live rain (Forecast & risk review page) and
+checks road photos for water and people (Cameras page). Action cards and the other pages come in
+later phases (`docs/ARCHITECTURE.md` §13).
+
+## The AI models (`model-service/`)
+
+Built by the AI team and kept as they delivered it; see `model-service/README.md` and
+`model-service/API_GUIDE.md`.
+
+| Model | What it does | File |
+| --- | --- | --- |
+| Flood-risk ranking (logistic, weak labels) | Ranks sites for review from rain in the last hour, last 3 hours and next hour, and GHMC-list status. Its score ranks sites: it is not a probability. | `floodfront_risk/weak_data/news_weak_flood_model.json` |
+| Water segmentation (SegFormer-B0) | Share of the road area that is water in a photo | `floodfront_camera/model/*.onnx` |
+| People counter (YOLO26n, from NEXTRAF) | People in the photo and on the road area | `floodfront_camera/model/people/yolo26n_640.onnx` |
+
+The backend calls it only through `MODEL_SERVICE_URL` with `MODEL_SERVICE_TOKEN` (the service's
+`FLOODFRONT_API_TOKEN`). Without them every model area says "Model not connected" and nothing else
+changes. Run it locally (Python 3.12+):
+
+```powershell
+cd model-service
+py -3.13 -m venv .venv; .venv\Scripts\pip install -r requirements.txt uvicorn
+$env:FLOODFRONT_API_TOKEN = "<a random secret of 16+ characters>"
+.venv\Scripts\python -m uvicorn app:app --port 8800
+# backend .env: MODEL_SERVICE_URL=http://127.0.0.1:8800 and MODEL_SERVICE_TOKEN=<the same secret>
+```
+
+Licences: the water model keeps NVIDIA's SegFormer licence (non-commercial); the people model's
+weights are AGPL-3.0 (Ultralytics). See the licence files next to each model.
 
 ## The rules it keeps
 
@@ -86,10 +114,11 @@ The map has no street basemap unless `MAP_STYLE_URL` is set (`.env.example`).
 
 ## Hosted on Vercel
 
-`vercel.json` deploys the site and the backend to one Vercel project, with a Neon Postgres from the Vercel Marketplace (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`). The project also needs these settings:
+`vercel.json` deploys the site, the backend and the model service (private: only the backend reaches it, through a service binding that sets `MODEL_SERVICE_URL`) to one Vercel project, with a Neon Postgres from the Vercel Marketplace (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`). The project also needs these settings:
 
 ```
 LIVE_TRANSPORT=poll   DB_POOL=null   RUN_SCHEDULER=false   COOKIE_SECURE=true   CLIENT_IP_HEADER=x-real-ip
+MODEL_SERVICE_TOKEN=<secret>   FLOODFRONT_API_TOKEN=<the same secret>
 MAP_STYLE_URL=...     MAP_STYLE_URL_DARK=...   (optional basemap; add its host to the CSP in vercel.json)
 ```
 
@@ -132,6 +161,7 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request:
 ```
 frontend/            React + TypeScript website: wall view and operator console
 backend/app/         FastAPI app: api/, models/, schemas/, services/, cli.py
+model-service/       the AI team's models and their API (app.py hosts it; python -m floodfront_api on a laptop)
 backend/alembic/     database migrations
 firmware/node/       ESP32 sensor node sketch (Arduino IDE)
 firmware/gateway/    ESP32 LoRa gateway sketch
