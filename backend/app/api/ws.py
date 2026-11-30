@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
+import time
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -15,6 +17,10 @@ from app.services.pubsub import CLOSE
 router = APIRouter()
 
 RECHECK_SESSION_S = 30
+# A wall screen gets the messages it draws from as they are. Anything else (alert details with notes and
+# names, audit events, rule edits) becomes a bare "wall_changed", and the wall refetches its own summary,
+# which is all the wall role may read over the REST API.
+WALL_PASSTHROUGH = {"heartbeat", "reading", "node_status"}
 
 
 def _origin_allowed(ws: WebSocket) -> bool:
@@ -47,18 +53,30 @@ async def websocket(ws: WebSocket) -> None:
     try:
         await ws.send_text(hub.message("hello", {"user": user_out(user)}))
 
+        is_wall = user.role == "wall"
+
         async def sender() -> None:
+            # Re-check the session on a clock, not only when the stream is quiet: a busy stream must
+            # still stop within RECHECK_SESSION_S of a sign-out, an expiry or a deactivated account.
+            next_check = time.monotonic() + RECHECK_SESSION_S
             while True:
+                wait = max(0.0, next_check - time.monotonic())
                 try:
-                    text = await asyncio.wait_for(queue.get(), timeout=RECHECK_SESSION_S)
+                    text = await asyncio.wait_for(queue.get(), timeout=wait)
                 except asyncio.TimeoutError:
+                    text = None
+                if time.monotonic() >= next_check:
                     if await _current_user(ws, token) is None:
                         await ws.close(code=4401)
                         return
+                    next_check = time.monotonic() + RECHECK_SESSION_S
+                if text is None:
                     continue
                 if text is CLOSE:
                     await ws.close(code=4408)  # too slow; the client reconnects and refetches
                     return
+                if is_wall and json.loads(text).get("type") not in WALL_PASSTHROUGH:
+                    text = hub.message("wall_changed", {})
                 await ws.send_text(text)
 
         async def receiver() -> None:

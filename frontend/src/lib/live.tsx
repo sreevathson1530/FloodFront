@@ -303,6 +303,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         case 'rules':
           onRules(msg.data as { rule: Rule });
           break;
+        case 'wall_changed': // what a wall screen gets instead of alert and rule details
+          refreshWall();
+          break;
         default:
           break;
       }

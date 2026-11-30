@@ -21,13 +21,17 @@ from app.timeutil import iso, utcnow
 router = APIRouter(tags=["auth"])
 log = logging.getLogger("floodfront")
 
+# Failed sign-ins are counted per (account, network address), so someone elsewhere can't lock a
+# person out by typing wrong passwords for their username. A higher per-account cap still slows a
+# guessing attack spread over many addresses.
 MAX_FAILURES = 5
+MAX_FAILURES_PER_ACCOUNT = 50
 FAILURE_WINDOW_S = 300
 _failures: dict[str, deque[float]] = defaultdict(deque)
 
 
-def _recent_failures(username: str) -> deque[float]:
-    window = _failures[username]
+def _recent_failures(key: str) -> deque[float]:
+    window = _failures[key]
     cutoff = time.monotonic() - FAILURE_WINDOW_S
     while window and window[0] < cutoff:
         window.popleft()
@@ -43,10 +47,13 @@ def user_out(user: User) -> dict:
 async def login(body: LoginIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     settings = request.app.state.settings
     username = body.username.strip().lower()
-    failures = _recent_failures(username)
-    if len(failures) >= MAX_FAILURES:
-        wait = int(FAILURE_WINDOW_S - (time.monotonic() - failures[0])) + 1
-        raise ApiError(429, "too_many_attempts", f"Too many failed sign-ins for this account. Try again in {wait} s.")
+    address = request.client.host if request.client else "unknown"
+    failures = _recent_failures(f"{username}|{address}")
+    account_failures = _recent_failures(username)
+    for window, limit in ((failures, MAX_FAILURES), (account_failures, MAX_FAILURES_PER_ACCOUNT)):
+        if len(window) >= limit:
+            wait = int(FAILURE_WINDOW_S - (time.monotonic() - window[0])) + 1
+            raise ApiError(429, "too_many_attempts", f"Too many failed sign-ins for this account. Try again in {wait} s.")
 
     user = await db.scalar(select(User).where(User.username == username))
     if user is not None and user.active:
@@ -56,6 +63,7 @@ async def login(body: LoginIn, request: Request, response: Response, db: AsyncSe
         ok = False
     if not ok:
         failures.append(time.monotonic())
+        account_failures.append(time.monotonic())
         raise ApiError(401, "bad_credentials", "Wrong username or password.")
     failures.clear()
 
@@ -83,6 +91,10 @@ async def _start_session(db: AsyncSession, request: Request, response: Response,
 
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+# Any of these means the request came through a proxy, so "the peer is local" says nothing about the
+# visitor. X-FloodFront-Exposed is set by the Vite dev server when it is opened to the network (--host).
+_PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "via",
+                  "x-floodfront-exposed")
 
 
 def _from_this_computer(request: Request) -> bool:
@@ -90,8 +102,8 @@ def _from_this_computer(request: Request) -> bool:
     client = request.client.host if request.client else ""
     host = (request.headers.get("host") or "").strip()
     host = host[1:host.find("]")] if host.startswith("[") else host.rsplit(":", 1)[0]
-    forwarded = request.headers.get("x-forwarded-for")
-    return client in _LOOPBACK and host.lower() in _LOOPBACK and not forwarded
+    proxied = any(h in request.headers for h in _PROXY_HEADERS)
+    return client in _LOOPBACK and host.lower() in _LOOPBACK and not proxied
 
 
 @router.post("/auth/logout")

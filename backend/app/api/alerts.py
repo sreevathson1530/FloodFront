@@ -24,6 +24,17 @@ from app.timeutil import iso, utcnow
 router = APIRouter(tags=["alerts"])
 
 
+_FORMULA_START = ("=", "+", "-", "@", chr(9), chr(13))  # chr(9) tab, chr(13) carriage return
+
+
+def _csv_cell(value: object) -> object:
+    """Notes and names are typed by people: a cell starting with = + - @ (or a tab/CR) would run as a
+    formula in Excel or Sheets. A leading apostrophe makes the spreadsheet show it as plain text."""
+    if isinstance(value, str) and value[:1] in _FORMULA_START:
+        return "'" + value
+    return value
+
+
 def _event_view(e: AlertEvent) -> dict:
     return {"id": e.id, "at": iso(e.at), "actor": e.actor_label, "entity_type": e.entity_type,
             "entity_id": e.entity_id, "alert_id": e.alert_id, "action": e.action,
@@ -121,8 +132,9 @@ async def audit_log(
     writer = csv.writer(buf)
     writer.writerow(["id", "at_utc", "actor", "entity_type", "entity_id", "alert_id", "action", "before", "after", "note"])
     for e in events:
-        writer.writerow([e["id"], e["at"], e["actor"], e["entity_type"], e["entity_id"], e["alert_id"] or "", e["action"],
-                         json.dumps(e["before"], ensure_ascii=False) if e["before"] is not None else "",
-                         json.dumps(e["after"], ensure_ascii=False) if e["after"] is not None else "", e["note"] or ""])
+        writer.writerow([_csv_cell(v) for v in (
+            e["id"], e["at"], e["actor"], e["entity_type"], e["entity_id"], e["alert_id"] or "", e["action"],
+            json.dumps(e["before"], ensure_ascii=False) if e["before"] is not None else "",
+            json.dumps(e["after"], ensure_ascii=False) if e["after"] is not None else "", e["note"] or "")])
     return Response(content=buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="floodfront-audit.csv"'})

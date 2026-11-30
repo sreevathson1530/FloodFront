@@ -52,6 +52,11 @@ def test_signs_in_a_local_visitor_with_a_real_session_and_an_audit_entry(local_a
         ("192.168.1.20", "http://127.0.0.1:5190", {}),  # another machine
         ("127.0.0.1", "http://192.168.1.5:5190", {}),  # the site opened by its network address
         ("127.0.0.1", "http://127.0.0.1:5190", {"X-Forwarded-For": "192.168.1.20"}),  # through a proxy
+        ("127.0.0.1", "http://127.0.0.1:5190", {"Forwarded": "for=192.168.1.20"}),
+        ("127.0.0.1", "http://127.0.0.1:5190", {"X-Real-IP": "192.168.1.20"}),
+        ("127.0.0.1", "http://127.0.0.1:5190", {"Via": "1.1 proxy"}),
+        # the dev website opened to the network with --host: a visitor there can fake Host: 127.0.0.1
+        ("127.0.0.1", "http://127.0.0.1:5190", {"X-FloodFront-Exposed": "1"}),
     ],
 )
 def test_anyone_else_still_has_to_sign_in(db_schema, peer, base_url, headers):
