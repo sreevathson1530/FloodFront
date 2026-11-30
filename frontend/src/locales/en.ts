@@ -784,7 +784,6 @@ const en = {
 
   accuracy: {
     intro: "How well each AI model did in the AI team's own tests. The numbers come straight from their test reports; FloodFront never computes or changes them.",
-    honesty: 'The 95% figures are for spotting water in photos, not for predicting floods. The flood-risk ranking is a demo trained on news reports: use it to decide which site to check first, never as a flood warning.',
     yes: 'Yes',
     no: 'No',
     water: {
@@ -817,12 +816,6 @@ const en = {
       rule: 'The 20 mm rain rule caught',
       ruleNote: 'The simple rule the dashboard used before, on the same test hours.',
       data: 'Trained on {{rows}} hours with {{floods}} news-reported flood starts; tested on {{testRows}} later hours with {{testFloods}} flood starts.',
-    },
-    people: {
-      title: 'People counter (from NEXTRAF)',
-      count: 'Count accuracy',
-      notMeasured: 'Not measured',
-      match: "Matches NEXTRAF's model",
     },
   },
   camera: {

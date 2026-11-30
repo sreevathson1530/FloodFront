@@ -17,7 +17,6 @@ interface ModelCard {
     dry_roads: { photo: string; would_trigger_review: boolean }[];
   } | null;
   hyderabad_photos: { photo: string; lower_60pct: number; would_trigger_review: boolean }[] | null;
-  people_model: { model: string; accuracy_note?: string; check_against_nextraf?: string } | null;
   flood_risk_test: {
     data_kind: string;
     training_rows: number;
@@ -59,11 +58,6 @@ export function AccuracyPage() {
           <div className="flex flex-col gap-4">
             {d.water_test ? <Water d={d} /> : null}
             {d.flood_risk_test ? <FloodRisk test={d.flood_risk_test} /> : null}
-            <People d={d} />
-            <p className="flex items-start gap-2 rounded-[4px] border border-line bg-surface px-3 py-2 text-[13px] text-fg">
-              <Icon name="warn" size={15} />
-              {t('accuracy.honesty')}
-            </p>
           </div>
         )}
       </QueryView>
@@ -145,19 +139,6 @@ function FloodRisk({ test }: { test: NonNullable<ModelCard['flood_risk_test']> }
           ))}
         </ul>
       ) : null}
-    </Panel>
-  );
-}
-
-function People({ d }: { d: ModelCard }) {
-  const { t } = useTranslation();
-  const p = d.people_model;
-  return (
-    <Panel title={t('accuracy.people.title')} actions={p ? <span className="ff-code text-[12px] text-muted">{p.model}</span> : null}>
-      <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Big value={t('accuracy.people.notMeasured')} label={t('accuracy.people.count')} note={p?.accuracy_note} />
-        <Big value="25 / 25" label={t('accuracy.people.match')} note={p?.check_against_nextraf} />
-      </dl>
     </Panel>
   );
 }
