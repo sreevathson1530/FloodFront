@@ -139,9 +139,10 @@ function Integrations({ data }: { data: HealthSnapshot }) {
               </Row>
             ) : null}
             <Row name={t('health.screen')} state={screenState} label={live.lost ? t('connection.lostShort') : undefined} at={lastMessage}>
-              {t('health.screenDetail', {
+              {t(data.backend?.live_transport === 'poll' ? 'health.screenDetailPoll' : 'health.screenDetail', {
                 offset: Math.abs(offset) < 50 ? formatDuration(0) : `${offset > 0 ? '+' : '−'}${formatDuration(Math.abs(offset))}`,
                 clients: data.backend?.websocket_clients ?? 0,
+                seconds: data.backend?.poll_interval_s ?? 4,
               })}
               {data.backend?.version ? <div className="text-muted">{t('health.version', { v: data.backend.version })}</div> : null}
             </Row>

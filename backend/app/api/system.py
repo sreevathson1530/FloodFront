@@ -32,14 +32,18 @@ async def server_time(user: User = Depends(any_user)):
 async def get_mode(request: Request, user: User = Depends(any_user), db: AsyncSession = Depends(get_db)):
     row = await db.get(SettingKV, "mode")
     mode = (row.value or {}).get("mode", "live") if row else "live"
-    return {"mode": mode, "dataset": None, "replay_available": False}
+    settings = request.app.state.settings
+    return {"mode": mode, "dataset": None, "replay_available": False,
+            "live_transport": settings.live_transport, "poll_interval_s": settings.poll_interval_s}
 
 
 @router.get("/health")
 async def system_health(request: Request, user: User = Depends(console_user), db: AsyncSession = Depends(get_db)):
     now = utcnow()
     snap = await health.snapshot(db, request.app.state.settings, now, detail=True)
-    snap["backend"] = {"version": __version__, "websocket_clients": request.app.state.hub.client_count}
+    settings = request.app.state.settings
+    snap["backend"] = {"version": __version__, "websocket_clients": request.app.state.hub.client_count,
+                       "live_transport": settings.live_transport, "poll_interval_s": settings.poll_interval_s}
     snap["server_now"] = iso(now)
     return snap
 

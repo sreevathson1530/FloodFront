@@ -578,6 +578,7 @@ const en = {
     rainDetail: 'Model rain per hotspot, fetched every 15 min. Failed fetches keep the last values and show here.',
     screen: 'This screen',
     screenDetail: 'Clock offset to the server {{offset}}. Live screens connected: {{clients}}.',
+    screenDetailPoll: 'Clock offset to the server {{offset}}. This screen checks for updates every {{seconds}} s (hosted without a live socket).',
     version: 'Backend {{v}}',
     counts: 'Sensor packets',
     count: { messages: 'Accepted', duplicates: 'Duplicates', rejected: 'Rejected' },

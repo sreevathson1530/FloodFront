@@ -84,6 +84,21 @@ The backend then fetches rain estimates for each hotspot from Open-Meteo every 1
 
 The map has no street basemap unless `MAP_STYLE_URL` is set (`.env.example`).
 
+## Hosted on Vercel
+
+`vercel.json` deploys the site and the backend to one Vercel project, with a Neon Postgres from the Vercel Marketplace (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`). The project also needs these settings:
+
+```
+LIVE_TRANSPORT=poll   DB_POOL=null   RUN_SCHEDULER=false   COOKIE_SECURE=true   CLIENT_IP_HEADER=x-real-ip
+MAP_STYLE_URL=...     MAP_STYLE_URL_DARK=...   (optional basemap; add its host to the CSP in vercel.json)
+```
+
+The steps:
+1. Migrate the database and create the first admin from your computer, with the production URLs in the environment: `python -m app.cli migrate`, `create-admin`, and optionally `python tools/import_hotspots.py ...`.
+2. Deploy with `vercel deploy --prod`.
+
+Live updates there come by polling every 4 s, not over a WebSocket (ARCHITECTURE §14).
+
 ## Tests
 
 ```powershell

@@ -92,6 +92,17 @@ class Hotspot(Base):
     imported_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
 
 
+class LiveEvent(Base):
+    """A live message kept for polling screens (LIVE_TRANSPORT=poll). Pruned after a few minutes."""
+
+    __tablename__ = "live_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    type: Mapped[str] = mapped_column(String(32))
+    message: Mapped[str] = mapped_column(Text)
+
+
 class RainEstimate(Base):
     """Latest outside rain estimate for a hotspot (model output, not a gauge). Replaced on each refresh."""
 

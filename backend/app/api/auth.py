@@ -47,7 +47,7 @@ def user_out(user: User) -> dict:
 async def login(body: LoginIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     settings = request.app.state.settings
     username = body.username.strip().lower()
-    address = request.client.host if request.client else "unknown"
+    address = client_address(request)
     failures = _recent_failures(f"{username}|{address}")
     account_failures = _recent_failures(username)
     for window, limit in ((failures, MAX_FAILURES), (account_failures, MAX_FAILURES_PER_ACCOUNT)):
@@ -88,6 +88,17 @@ async def _start_session(db: AsyncSession, request: Request, response: Response,
     response.set_cookie(SESSION_COOKIE, token, max_age=hours * 3600, httponly=True, samesite="strict",
                         secure=settings.cookie_secure, path="/")
     return expires_at
+
+
+def client_address(request: Request) -> str:
+    """The visitor's address. Behind a proxy that sets CLIENT_IP_HEADER itself (Vercel: x-real-ip), that
+    header; otherwise the connection's peer. A client-sent header is never trusted without the setting."""
+    name = request.app.state.settings.client_ip_header
+    if name:
+        value = (request.headers.get(name) or "").split(",")[0].strip()
+        if value:
+            return value[:64]
+    return request.client.host if request.client else "unknown"
 
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}

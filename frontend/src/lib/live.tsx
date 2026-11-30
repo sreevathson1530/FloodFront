@@ -2,9 +2,11 @@
 // the pages read from, so a packet reaches every open view without a refetch (§11: <= 2 s).
 // N1: the socket reconnects by itself, and after 10 s without any message the app says
 // "Connection lost". Reconnects use plain exponential backoff: no random jitter (§3.4).
+// On a serverless host (the server's /mode says live_transport "poll") the screen asks
+// /live/poll for new messages every few seconds instead. Same messages, same handling.
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, UNAUTHORIZED_EVENT } from './api';
+import { api, ApiError, UNAUTHORIZED_EVENT } from './api';
 import { noteServerTime, serverNow } from './clock';
 import {
   ACTIVE_STATUSES,
@@ -19,6 +21,7 @@ import {
   type NodesResponse,
   type NodeStatus,
   type NodeView,
+  type PollResponse,
   type Reading,
   type ReadingsResponse,
   type Rule,
@@ -32,6 +35,8 @@ export const LOST_AFTER_MS = 10_000;
 const BACKOFF_START_MS = 500;
 const BACKOFF_MAX_MS = 8_000;
 const FEED_SIZE = 50;
+/** a hidden tab still checks in, just rarely */
+const HIDDEN_POLL_MS = 60_000;
 
 export type SocketStatus = 'connecting' | 'open' | 'closed';
 
@@ -136,6 +141,9 @@ function nodeName(qc: QueryClient, nodeId: string): string {
 export function LiveProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const modeQuery = useQuery({ queryKey: ['mode'], queryFn: () => api<ModeResponse>('/mode'), staleTime: 60_000 });
+  // Wait for the server to say how it sends updates. If /mode can't be read, try the WebSocket.
+  const transport = modeQuery.data ? (modeQuery.data.live_transport ?? 'websocket') : modeQuery.isError ? 'websocket' : null;
+  const pollMs = Math.max(1, modeQuery.data?.poll_interval_s ?? 4) * 1000;
 
   const [status, setStatus] = useState<SocketStatus>('connecting');
   const [lost, setLost] = useState(false);
@@ -151,6 +159,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const prevGateways = useRef<Map<string, string> | null>(null);
 
   useEffect(() => {
+    if (transport === null) return undefined;
     const push = (e: Omit<FeedEvent, 'id' | 'at'>) => {
       feedSeq += 1;
       const event: FeedEvent = { ...e, id: feedSeq, at: serverNow() };
@@ -358,8 +367,63 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       };
     };
 
-    connect();
+    // --- polling (serverless hosts) ---
+    let cursor: number | null = null;
+    let pollTimer = 0;
+    let inFlight = false;
+    let failing = false;
+
+    const pollOnce = async () => {
+      if (stopped || inFlight) return;
+      inFlight = true;
+      window.clearTimeout(pollTimer);
+      try {
+        const body = await api<PollResponse>(cursor === null ? '/live/poll' : `/live/poll?after=${cursor}`);
+        if (stopped) return;
+        lastAlive.current = Date.now();
+        setLastMessageAt(lastAlive.current);
+        setStatus('open');
+        if (openedBefore && (failing || body.reset)) {
+          // Messages may have been missed: read everything again.
+          void qc.invalidateQueries();
+          if (failing) push({ kind: 'connection', key: 'feed.reconnected', params: {} });
+        }
+        failing = false;
+        openedBefore = true;
+        cursor = body.cursor;
+        for (const msg of body.messages) {
+          try {
+            handle(msg);
+          } catch (err) {
+            console.warn('FloodFront: ignored a live message that could not be read', err);
+          }
+        }
+      } catch (err) {
+        if (stopped) return;
+        if (err instanceof ApiError && err.status === 401) return; // api() already sent the user to sign-in
+        failing = true;
+        setStatus('closed');
+      } finally {
+        inFlight = false;
+      }
+      if (!stopped) pollTimer = window.setTimeout(() => void pollOnce(), document.hidden ? HIDDEN_POLL_MS : pollMs);
+    };
+
+    const onVisible = () => {
+      if (document.hidden || transport !== 'poll') return;
+      lastAlive.current = Date.now(); // the hidden pause is not a lost connection
+      void pollOnce();
+    };
+
+    if (transport === 'poll') {
+      setStatus('connecting');
+      void pollOnce();
+      document.addEventListener('visibilitychange', onVisible);
+    } else {
+      connect();
+    }
     const lostCheck = window.setInterval(() => {
+      if (document.hidden) return;
       const isLost = Date.now() - lastAlive.current > LOST_AFTER_MS;
       setLost((old) => (old === isLost ? old : isLost));
     }, 1000);
@@ -367,11 +431,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     return () => {
       stopped = true;
       window.clearTimeout(retryTimer);
+      window.clearTimeout(pollTimer);
       window.clearInterval(lostCheck);
       window.clearTimeout(wallTimer.current);
+      document.removeEventListener('visibilitychange', onVisible);
       ws?.close();
     };
-  }, [qc]);
+  }, [qc, transport, pollMs]);
 
   const value = useMemo<LiveValue>(
     () => ({

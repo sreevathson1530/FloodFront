@@ -34,3 +34,9 @@ frontend/coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Vercel CLI link and pulled env (may hold database credentials)
+.vercel
+
+.vercel
+.env*

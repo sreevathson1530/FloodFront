@@ -18,11 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import alerts, auth, gateways, hotspots, ingest, nodes, rules, system, users, ws
+from app.api import alerts, auth, gateways, hotspots, ingest, live, nodes, rules, system, users, ws
 from app.api.deps import ApiError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.models import SettingKV
+from app.services import live as live_service
 from app.services.pubsub import Hub
 from app.workers import jobs
 
@@ -77,18 +78,21 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
         log.warning("DEV_AUTO_LOGIN is on: visitors on this computer are signed in as %r without a password. "
                     "Local development only; never on a shared or real install.", settings.dev_auto_login)
 
+    # Made here, not in the lifespan: a serverless host may never run the lifespan. Creating an engine
+    # opens no connection.
+    eng = engine or make_engine(settings.async_database_url, settings.db_schema, settings.db_pool)
+    poll = settings.live_transport == "poll"
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        eng = engine or make_engine(settings.database_url, settings.db_schema)
-        app.state.engine = eng
-        app.state.sessionmaker = make_sessionmaker(eng)
         try:
             async with app.state.sessionmaker() as db:
                 row = await db.get(SettingKV, "mode")
                 app.state.hub.mode = (row.value or {}).get("mode", "live") if row else "live"
         except Exception:
             log.warning("database unreachable at startup; continuing (N1)", exc_info=True)
-        scheduler = jobs.start(app) if settings.run_scheduler else None
+        # Poll mode runs the jobs from polls (services/live.py), never from a scheduler.
+        scheduler = jobs.start(app) if settings.run_scheduler and not poll else None
         try:
             yield
         finally:
@@ -100,8 +104,10 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
     app = FastAPI(title="FloodFront", version=__version__, lifespan=lifespan,
                   docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
     app.state.settings = settings
+    app.state.engine = eng
+    app.state.sessionmaker = make_sessionmaker(eng)
     headers = security_headers(settings)
-    app.state.hub = Hub()
+    app.state.hub = Hub(keep=poll)
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError):
@@ -120,6 +126,9 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
     @app.middleware("http")
     async def _security_headers(request: Request, call_next):
         response = await call_next(request)
+        if poll and app.state.hub.pending:
+            # Before the response goes out: a serverless instance may be frozen right after it.
+            await live_service.flush(app.state.sessionmaker, app.state.hub)
         for key, value in headers.items():
             response.headers.setdefault(key, value)
         if request.url.path.startswith("/api/"):
@@ -130,7 +139,7 @@ def create_app(settings: Settings | None = None, engine: AsyncEngine | None = No
         app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True,
                            allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Gateway-Key"])
 
-    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots):
+    for module in (auth, ingest, nodes, gateways, alerts, rules, users, system, hotspots, live):
         app.include_router(module.router, prefix="/api/v1")
     app.include_router(ws.router)
 

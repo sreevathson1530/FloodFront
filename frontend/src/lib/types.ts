@@ -347,7 +347,7 @@ export interface HealthSnapshot {
     last_errors: IngestError[];
     unknown_node_ids: UnknownNode[];
   };
-  backend?: { version: string; websocket_clients: number };
+  backend?: { version: string; websocket_clients: number; live_transport?: 'websocket' | 'poll'; poll_interval_s?: number };
   server_now?: string;
 }
 
@@ -379,6 +379,16 @@ export interface ModeResponse {
   mode: Mode;
   dataset: string | null;
   replay_available: boolean;
+  /** how this server sends live updates; older servers leave it out (= websocket) */
+  live_transport?: 'websocket' | 'poll';
+  poll_interval_s?: number;
+}
+
+export interface PollResponse {
+  cursor: number;
+  /** messages were missed: refetch everything instead of trusting the cache */
+  reset: boolean;
+  messages: WsMessage[];
 }
 
 export interface WsMessage<T = unknown> {

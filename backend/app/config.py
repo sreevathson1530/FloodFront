@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -10,8 +12,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
-    # postgresql+asyncpg://user:password@host:port/database
+    # postgresql+asyncpg://user:password@host:port/database. A plain postgres:// URL with sslmode (as
+    # Neon and other hosts give it) also works: see async_db_url().
     database_url: str
+    # Hosted Postgres often gives a pooled URL (PgBouncer) and a direct one. The direct one is used when set,
+    # because asyncpg's prepared statements need a session, not a transaction-pooled connection.
+    database_url_unpooled: str | None = None
+    # "queue": a connection pool (one long-running server). "null": a fresh connection per use, for
+    # serverless hosts where an instance may be frozen between requests.
+    db_pool: Literal["queue", "null"] = "queue"
     # Optional schema to use instead of public (tests use a throwaway schema per run).
     db_schema: str | None = None
     # Base URL of the AI team's model service (BUILD_PROMPT §7). Unset = "Model not connected".
@@ -48,9 +57,46 @@ class Settings(BaseSettings):
     ws_heartbeat_s: float = 2.0
     run_scheduler: bool = True
 
+    # How screens get live updates. "websocket" (default): one long-running server pushes every message
+    # within 2 s. "poll": for serverless hosts (Vercel) that can't keep a socket and a scheduler alive.
+    # Messages are kept in the live_events table, each screen asks for new ones every poll_interval_s,
+    # and the scheduled jobs (node sweep, rain) run when a poll finds them due. See ARCHITECTURE §14.
+    live_transport: Literal["websocket", "poll"] = "websocket"
+    poll_interval_s: float = 4.0
+    # Behind a proxy that sets the visitor's address in a header it controls (Vercel: x-real-ip), name it
+    # here so the sign-in lockout counts per visitor. Never set it when clients can reach the app directly.
+    client_ip_header: str | None = None
+
+    @property
+    def async_database_url(self) -> str:
+        return async_db_url(self.database_url_unpooled or self.database_url)
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+def async_db_url(url: str) -> str:
+    """postgres://...?sslmode=require (libpq style) -> postgresql+asyncpg://...?ssl=require.
+
+    asyncpg takes `ssl`, not libpq's `sslmode` or `channel_binding`, and rejects unknown parameters.
+    """
+    parts = urlsplit(url)
+    scheme = parts.scheme
+    if scheme in ("postgres", "postgresql"):
+        scheme = "postgresql+asyncpg"
+    query = []
+    ssl = None
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            ssl = None if value in ("disable", "allow") else ("require" if value in ("prefer", "require") else value)
+        elif key == "channel_binding":
+            continue
+        else:
+            query.append((key, value))
+    if ssl and not any(k == "ssl" for k, _ in query):
+        query.append(("ssl", ssl))
+    return urlunsplit((scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 @lru_cache

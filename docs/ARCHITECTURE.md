@@ -543,3 +543,15 @@ Q11, Q12, Q13 and Q17 change only the deck's wording and config values.
     - **Dots:** coloured by the IMD 24-hour rainfall categories, with "no rain" as a hollow ring. A hover tooltip shows each dot's values, and the table below the map is the accessible view.
     - **Basemap:** none by default, fully offline. `MAP_STYLE_URL` / `MAP_STYLE_URL_DARK` add one, for example OpenFreeMap. The offline PMTiles basemap is still Phase 4.
   - **Wall screens** get the `rain` live message, since it carries no personal data.
+- **Hosting on Vercel (asked for on 30 Nov 2026; a deviation from §1's single long-running process, approved by the user):**
+  - **Layout:** `vercel.json` defines two services. The Vite site is served from the CDN, and the FastAPI backend (`backend/vercel_app.py`) runs as one Python function with `/api/*` routed to it. Functions run in `sin1` (Singapore), next to the Neon Postgres database, the closest Neon region to Hyderabad.
+  - **Live updates:**
+    - **Why polling:** a serverless function can't hold the WebSocket hub or the scheduler, so `LIVE_TRANSPORT=poll`.
+    - **How:** each message the hub would push is written to `live_events` (migration 0004). Each screen calls `GET /api/v1/live/poll?after=<id>` every 4 s and gets the same messages plus a heartbeat. Wall screens get the same filtering as on the WebSocket.
+    - **Cost:** packet-to-screen is up to about 5 s instead of ≤ 2 s. System Health shows the transport.
+  - **Scheduled jobs:**
+    - **When they run:** the node-status sweep, the rain refresh and pruning run when a poll finds them due (`services/live.py`, one poller at a time via an advisory lock).
+    - **What that means:** with no screen open, nothing runs. A node's status and the rain catch up on the next poll.
+  - **Database:** connections come from `DATABASE_URL_UNPOOLED` with `DB_POOL=null` (no pool kept across requests). Libpq-style URLs are converted for asyncpg (`config.async_db_url`).
+  - **Sign-in lockout:** it uses `x-real-ip` (`CLIENT_IP_HEADER`). Its counters live in each function instance's memory, so on Vercel it is weaker than on one server.
+  - **Not changed:** the local and Docker routes keep the WebSocket and the scheduler. `LIVE_TRANSPORT` defaults to `websocket`.

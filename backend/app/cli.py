@@ -45,7 +45,7 @@ def _read_password(from_stdin: bool) -> str:
 
 
 async def _create_admin(username: str, display_name: str, password: str) -> None:
-    engine = make_engine(get_settings().database_url, get_settings().db_schema)
+    engine = make_engine(get_settings().async_database_url, get_settings().db_schema)
     try:
         async with make_sessionmaker(engine)() as db:
             if await db.scalar(select(User).where(User.username == username)):
@@ -63,7 +63,7 @@ async def _create_admin(username: str, display_name: str, password: str) -> None
 
 
 async def _status() -> None:
-    engine = make_engine(get_settings().database_url, get_settings().db_schema)
+    engine = make_engine(get_settings().async_database_url, get_settings().db_schema)
     try:
         async with make_sessionmaker(engine)() as db:
             users = await db.scalar(select(func.count()).select_from(User))
@@ -82,7 +82,7 @@ async def _import_hotspots(path: Path) -> None:
     except hotspot_import.ImportProblem as exc:
         lines = "".join(f"\n  {p}" for p in exc.problems)
         raise SystemExit(f"Nothing imported. Fix these and run it again:{lines}") from None
-    engine = make_engine(get_settings().database_url, get_settings().db_schema)
+    engine = make_engine(get_settings().async_database_url, get_settings().db_schema)
     try:
         async with make_sessionmaker(engine)() as db:
             result = await hotspot_import.apply(db, rows, actor=None, actor_label="cli", file_name=path.name)
@@ -103,7 +103,7 @@ async def _refresh_rain() -> None:
     settings = get_settings()
     if not settings.open_meteo_url:
         raise SystemExit("OPEN_METEO_URL is empty, so the rain source is off.")
-    engine = make_engine(settings.database_url, settings.db_schema)
+    engine = make_engine(settings.async_database_url, settings.db_schema)
     try:
         stored = await rain.refresh(make_sessionmaker(engine), settings, _NoHub())
         print(f"Rain estimates stored for {stored} hotspot(s). Errors, if any, are on the System Health page.")

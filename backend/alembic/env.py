@@ -35,7 +35,7 @@ async def run_async() -> None:
     from app.db import make_engine
 
     settings = get_settings()
-    engine = make_engine(settings.database_url, settings.db_schema)
+    engine = make_engine(settings.async_database_url, settings.db_schema)
     async with engine.connect() as connection:
         await connection.run_sync(run_with_connection, settings.db_schema)
     await engine.dispose()

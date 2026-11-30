@@ -4,10 +4,14 @@ from collections.abc import AsyncIterator
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 
-def make_engine(url: str, schema: str | None = None) -> AsyncEngine:
+def make_engine(url: str, schema: str | None = None, pool: str = "queue") -> AsyncEngine:
     connect_args = {"server_settings": {"search_path": f"{schema},public"}} if schema else {}
+    if pool == "null":
+        # Serverless: no connection outlives the request that opened it.
+        return create_async_engine(url, poolclass=NullPool, connect_args=connect_args)
     return create_async_engine(url, pool_size=10, max_overflow=5, pool_pre_ping=True, connect_args=connect_args)
 
 
