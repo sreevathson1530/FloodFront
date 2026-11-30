@@ -87,6 +87,16 @@ async def model_health(request: Request, user: User = Depends(console_user)):
     return {"checked_at": iso(utcnow()), **h.model_dump()}
 
 
+@router.get("/model/card")
+async def model_card(request: Request, user: User = Depends(console_user)):
+    """How well each model did in the AI team's own tests (their report files, unchanged)."""
+    try:
+        card = await model_service.model_card(request.app.state.settings)
+    except ModelServiceError as error:
+        _raise(error)
+    return {"fetched_at": iso(utcnow()), **card}
+
+
 class CameraCheckIn(BaseModel):
     image_base64: str = Field(min_length=16, max_length=MAX_IMAGE_B64)
     hotspot_id: str | None = Field(default=None, max_length=32)

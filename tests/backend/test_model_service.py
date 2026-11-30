@@ -203,4 +203,28 @@ def test_a_wall_screen_cannot_read_model_detail(client):
     login(client, "wall1")
     assert client.get("/api/v1/model/review").status_code == 403
     assert client.get("/api/v1/camera-checks").status_code == 403
+    assert client.get("/api/v1/model/card").status_code == 403
 
+
+
+async def _card(app, handler):
+    from app.services import model_service
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        try:
+            return await model_service.model_card(app.state.settings, client=c)
+        except model_service.ModelServiceError as error:
+            return error.code
+
+
+def test_the_accuracy_page_shows_the_ai_teams_reports_unchanged(admin):
+    _configured(admin.app)
+    report = {"water_test": {"model_version": "roadway-segformer-b0-v2",
+                             "roadway_test_split": {"images": 66, "water_recall": 0.9517661901217069}}}
+
+    def ok(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/model-card"
+        return httpx.Response(200, json=report)
+
+    assert run(admin, _card, admin.app, ok) == report  # the numbers are passed through, never recomputed
+    assert run(admin, _card, admin.app, lambda r: httpx.Response(200, json={})) == "MODEL_BAD_REPLY"

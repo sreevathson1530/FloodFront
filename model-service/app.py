@@ -67,6 +67,41 @@ async def health(request: Request):
                   "people_counter": "installed" if engine.people.available() else "not_installed"})
 
 
+REPORTS = {
+    "water_test": "outputs/camera-test-report.json",
+    "hyderabad_photos": "outputs/hyderabad-photo-test.json",
+    "water_model": "floodfront_camera/model/model_info.json",
+    "people_model": "floodfront_camera/model/people/people_info.json",
+}
+
+
+def _report(path: str):
+    try:
+        return json.loads((ROOT / path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+@app.get("/v1/model-card")
+async def model_card(request: Request):
+    """The AI team's own test reports, as they wrote them, for the dashboard's Model accuracy page."""
+    if not authorized(request):
+        return reply({"error": "Missing or wrong access token"}, HTTPStatus.UNAUTHORIZED)
+    out = {key: _report(path) for key, path in REPORTS.items()}
+    if out["water_model"]:
+        out["water_model"] = {k: out["water_model"].get(k) for k in ("version", "threshold", "input_width", "input_height")}
+    if out["water_test"]:
+        out["water_test"].get("roadway_test_split", {}).pop("worst_images", None)
+    risk = os.environ.get("FLOODFRONT_RISK_MODEL", DEFAULT_RISK_MODEL)
+    training = _report(risk.replace("_flood_model.json", "_training_report.json")) if risk else None
+    out["flood_risk_test"] = None if training is None else {
+        k: training.get(k) for k in ("data_kind", "training_rows", "training_flood_onsets", "test_rows",
+                                     "test_flood_onsets", "unseen_test_site_ids", "label_quality_counts",
+                                     "holdout", "warnings", "site_generalization_note")
+    }
+    return reply(out)
+
+
 @app.post("/v1/frame")
 @app.post("/v1/review")
 async def post(request: Request):

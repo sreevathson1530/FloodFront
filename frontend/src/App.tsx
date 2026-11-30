@@ -10,6 +10,7 @@ import { AlertsPage } from './pages/console/Alerts';
 import { CamerasPage } from './pages/console/Cameras';
 import { ForecastPage } from './pages/console/Forecast';
 import { HealthPage } from './pages/console/Health';
+import { AccuracyPage } from './pages/console/Accuracy';
 import { NotBuiltPage } from './pages/console/NotBuilt';
 import { OverviewPage } from './pages/console/Overview';
 import { SensorDetailPage } from './pages/console/SensorDetail';
@@ -90,7 +91,7 @@ export default function App() {
             <Route path="cameras" element={<CamerasPage />} />
             <Route path="overlay" element={<NotBuiltPage which="overlay" />} />
             <Route path="resources" element={<NotBuiltPage which="resources" />} />
-            <Route path="backtest" element={<NotBuiltPage which="backtest" />} />
+            <Route path="backtest" element={<AccuracyPage />} />
             <Route path="replay" element={<NotBuiltPage which="replay" />} />
             <Route path="health" element={<HealthPage />} />
             <Route path="settings" element={<SettingsPage />}>

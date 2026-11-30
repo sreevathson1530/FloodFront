@@ -32,7 +32,7 @@ log = logging.getLogger("floodfront.model")
 KEEP_REVIEWS = timedelta(days=7)
 CAMERA_FRESH = timedelta(minutes=14)  # the model service accepts camera results up to 15 minutes old
 MAX_SITES = 50
-TIMEOUTS = {"/v1/health": 10.0, "/v1/frame": 60.0, "/v1/review": 90.0}
+TIMEOUTS = {"/v1/health": 10.0, "/v1/frame": 60.0, "/v1/review": 90.0, "/v1/model-card": 15.0}
 
 # The flood-risk model's "known_hotspot" input means "on GHMC's list 'Major Water Logging Places (116)'".
 # These are the places the AI team checked against that list when they trained the model
@@ -119,6 +119,14 @@ async def _note(sessionmaker: async_sessionmaker[AsyncSession], error: ModelServ
 
 async def health(settings: Settings, client: httpx.AsyncClient | None = None) -> model_api.Health:
     return _validate(model_api.Health, await _call(settings, "/v1/health", client=client))
+
+
+async def model_card(settings: Settings, client: httpx.AsyncClient | None = None) -> dict[str, Any]:
+    """The AI team's own test reports (accuracy of each model), passed through as they wrote them."""
+    body = await _call(settings, "/v1/model-card", client=client)
+    if not isinstance(body, dict) or not any(body.get(k) for k in ("water_test", "flood_risk_test")):
+        raise ModelServiceError("MODEL_BAD_REPLY", "The model service sent no test reports.", 502)
+    return body
 
 
 def _camera_input(check: CameraCheck) -> dict[str, Any]:
