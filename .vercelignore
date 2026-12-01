@@ -1,0 +1,17 @@
+# Only the website and the backend are deployed (vercel.json). Never upload local secrets or envs.
+.env
+.env.*
+**/.venv
+**/__pycache__
+**/node_modules
+frontend/dist
+frontend/coverage
+firmware
+tests
+tools
+scripts
+evidence
+data
+docs
+.github
+.githooks

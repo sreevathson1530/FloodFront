@@ -1,0 +1,49 @@
+# FloodFront with Docker: database, backend and website.
+#   1. cp .env.example .env   and set POSTGRES_PASSWORD
+#   2. docker compose up --build
+#   3. docker compose exec backend python -m app.cli create-admin --username <name> --display-name "<Full name>"
+#   4. open http://localhost:8080
+# The serial bridge (tools/serial_bridge.py) runs on the host, next to the gateway's USB cable,
+# and posts to http://localhost:8080.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: floodfront
+      POSTGRES_USER: floodfront
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U floodfront -d floodfront"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://floodfront:${POSTGRES_PASSWORD}@db:5432/floodfront
+      MODEL_SERVICE_URL: ${MODEL_SERVICE_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SESSION_HOURS: ${SESSION_HOURS:-8}
+      WALL_SESSION_DAYS: ${WALL_SESSION_DAYS:-30}
+      ORG_LABEL: ${ORG_LABEL:-designed for HYDRAA}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    # Only this computer can reach it. For a Wi-Fi gateway on the local network, change to "8080:80".
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db-data:
