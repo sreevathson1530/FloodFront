@@ -1,0 +1,95 @@
+{
+  "model_version": "roadway-segformer-b0-v2",
+  "threshold": 0.52,
+  "roadway_test_split": {
+    "images": 66,
+    "water_iou": 0.9180162927853599,
+    "water_precision": 0.9628094881694896,
+    "water_recall": 0.9517661901217069,
+    "worst_images": [
+      {
+        "id": 422,
+        "iou": 0.25926882164618403
+      },
+      {
+        "id": 356,
+        "iou": 0.4658896275437629
+      },
+      {
+        "id": 373,
+        "iou": 0.501271905031091
+      },
+      {
+        "id": 303,
+        "iou": 0.6404516023883958
+      },
+      {
+        "id": 140,
+        "iou": 0.7017150493726334
+      }
+    ],
+    "seconds_per_image_cpu": 0.21796111818184727,
+    "claimed_in_model_info": {
+      "water_iou": 0.9178651724286405,
+      "water_precision": 0.9627429050128935,
+      "water_recall": 0.9516688061898382,
+      "true_water_pixels": 2174351,
+      "false_water_pixels": 84145,
+      "missed_water_pixels": 110426
+    }
+  },
+  "dry_roads": [
+    {
+      "photo": "0001TP_008760.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "0001TP_009300.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "0001TP_009750.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "0001TP_010140.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "Seq05VD_f00630.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "Seq05VD_f02100.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "Seq05VD_f03270.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "Seq05VD_f04410.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    }
+  ],
+  "extra_photos": [
+    {
+      "photo": "dry road input.png",
+      "water_fraction_lower_60pct": 0.0,
+      "would_trigger_review": false
+    },
+    {
+      "photo": "example_road.jpg",
+      "water_fraction_lower_60pct": 0.3895,
+      "would_trigger_review": true
+    }
+  ]
+}

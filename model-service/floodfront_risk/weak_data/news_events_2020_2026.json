@@ -1,0 +1,31 @@
+{
+  "note": "Hyderabad waterlogging events collected from news reports on 2026-11-29. Times are APPROXIMATE (part of day from the article unless a clock time is given). Places are as named in the article. These are weak, unverified labels: an article saying a road was waterlogged, not an official flood-onset record.",
+  "events": [
+    {"date": "2020-10-13", "local_time": "20:00", "time_precision": "part_of_day", "time_note": "Tuesday night; GHMC grievances counted until 9 pm",
+     "places": ["Tolichowki", "East Anandbagh", "Raj Bhavan Road", "Saroornagar", "Nagaram", "ECIL"],
+     "source": "https://www.thenewsminute.com/article/heavy-rains-pound-hyderabad-tolichowki-residents-evacuated-after-flooding-homes-135283"},
+    {"date": "2021-07-14", "local_time": "19:00", "time_precision": "part_of_day", "time_note": "rain lashed the city on the evening of 14 July",
+     "places": ["Dilsukhnagar", "Saroornagar", "Uppal", "Chandrayangutta"],
+     "source": "https://www.thenewsminute.com/article/low-lying-areas-hyderabad-inundated-due-heavy-rains-152383"},
+    {"date": "2022-05-04", "local_time": "05:00", "time_precision": "part_of_day", "time_note": "heavy rain early on Wednesday morning",
+     "places": ["Begumpet", "Secunderabad Cantonment", "Kalapathar"],
+     "source": "https://www.dtnext.in/national/2022/05/04/several-areas-in-hyderabad-face-waterlogging-after-heavy-rainfall-today"},
+    {"date": "2023-09-05", "local_time": "04:30", "time_precision": "part_of_day", "time_note": "flooding in the early hours of Tuesday; rain from 8.30 pm Monday to about 5.30 am",
+     "places": ["Manikonda", "Prakash Nagar", "Greenlands", "KBR Park", "Malakpet", "Shaikpet", "Dilsukhnagar", "Borabanda"],
+     "source": "https://www.latestly.com/india/news/hyderabad-rains-normal-life-hit-as-heavy-rainfall-lashes-telangana-capital-causes-waterlogging-in-low-lying-areas-holidays-declared-for-schools-and-colleges-see-pics-and-videos-5388881.html"},
+    {"date": "2024-08-20", "local_time": "05:00", "time_precision": "clock_time_approx", "time_note": "heavy downpour began around 4.30 am, waterlogging followed",
+     "places": ["Chanchalguda", "LB Nagar", "Vidyanagar", "Champapet", "Shaikpet", "Saifabad", "Yousufguda", "Malakpet"],
+     "source": "https://thesouthfirst.com/telangana/hyderbad-wakes-up-to-heavy-rains-roads-waterlogged/"},
+    {"date": "2025-08-04", "local_time": "16:00", "time_precision": "clock_time_approx", "time_note": "traffic police post at 4.00 pm reported waterlogging; storm warned for 3.30-5.30 pm",
+     "places": ["Mehdipatnam", "Masab Tank"],
+     "source": "https://www.theweek.in/news/india/2025/08/04/weather-hyderabad-roads-flooded-traffic-comes-to-a-standstill-as-rains-cripple-city.html"},
+    {"date": "2025-08-07", "local_time": "18:30", "time_precision": "part_of_day", "time_note": "Thursday evening downpour during peak hours",
+     "places": ["Gachibowli", "Srinagar Colony", "Shaikpet", "Lanco Hills"],
+     "source": "https://www.freepressjournal.in/india/hyderabad-drenched-1235-mm-rainfall-cripples-city-with-waterlogging-gridlock-power-cuts-visuals"},
+    {"date": "2026-06-09", "local_time": "19:00", "time_precision": "part_of_day", "time_note": "rain began in the afternoon and intensified through the evening",
+     "places": ["Tank Bund", "Khairatabad", "Begumpet", "Secunderabad"],
+     "source": "https://hyderabadmail.com/hyderabad-monsoon-rain-electrocution-traffic-waterlogging/"}
+  ],
+  "listed_on_ghmc_116": ["Malakpet", "Champapet", "Saifabad", "Khairatabad", "Mehdipatnam", "Masab Tank", "Srinagar Colony", "KBR Park", "Vidyanagar", "Chandrayangutta", "Tank Bund"],
+  "listed_note": "Checked by hand: the place is named as a waterlogging LOCATION (not only an alternative route) in the GHMC / Traffic Police 116-point list text in ghmc_waterlogging_points_extracted.txt."
+}

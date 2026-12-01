@@ -1,0 +1,27 @@
+# Only the website and the backend are deployed (vercel.json). Never upload local secrets or envs.
+.env
+.env.*
+**/.venv
+**/__pycache__
+**/node_modules
+frontend/dist
+frontend/coverage
+firmware
+tests
+tools
+scripts
+evidence
+data
+docs
+.github
+.githooks
+# The model service ships its code, the two ONNX models and the flood-risk model JSON; not its
+# training data, demo outputs or study PDFs.
+model-service/outputs/*.pdf
+model-service/outputs/*.cmd
+model-service/outputs/*.jpg
+model-service/outputs/*.md
+model-service/floodfront_risk/weak_data/*.csv
+model-service/floodfront_risk/weak_data/*.txt
+model-service/floodfront_risk/weak_data/*.geojson
+model-service/floodfront_risk/simulated/*.json

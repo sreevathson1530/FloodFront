@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  no-fake-data:
+    name: No-fake-data guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check_no_fake_data.sh
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: floodfront_test
+          POSTGRES_USER: floodfront
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U floodfront -d floodfront_test"
+          --health-interval 5s --health-timeout 3s --health-retries 30
+    env:
+      # A throwaway database that exists only inside this CI run.
+      DATABASE_URL: postgresql+asyncpg://floodfront:ci-only-password@localhost:5432/floodfront_test
+      TEST_DATABASE_URL: postgresql+asyncpg://floodfront:ci-only-password@localhost:5432/floodfront_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - run: pytest -q
+
+  model-service:
+    name: Model service tests (AI team's models)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: model-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: model-service/requirements.txt
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+
+  frontend:
+    name: Website typecheck, tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx vite build
+
+  firmware:
+    name: Firmware compiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the ESP32 core and libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "LoRa@0.8.0" "OneWire@2.3.8" "DallasTemperature@4.0.6"
+      - name: Compile the node and the gateway (serial and Wi-Fi)
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32 firmware/node
+          arduino-cli compile --fqbn esp32:esp32:esp32 firmware/gateway
+          mkdir -p /tmp/gateway_wifi
+          cp firmware/gateway/* /tmp/gateway_wifi/
+          mv /tmp/gateway_wifi/gateway.ino /tmp/gateway_wifi/gateway_wifi.ino
+          cp /tmp/gateway_wifi/secrets.example.h /tmp/gateway_wifi/secrets.h
+          sed -i 's/#define FF_OUTPUT FF_OUTPUT_SERIAL/#define FF_OUTPUT FF_OUTPUT_WIFI/' /tmp/gateway_wifi/config.h
+          arduino-cli compile --fqbn esp32:esp32:esp32 /tmp/gateway_wifi

@@ -1,0 +1,1 @@
+event_id,site_id,as_of,flood_started_at,clear_through,rain_60m_from,rain_180m_from,rain_through,rain_available_at,last_60m_mm,last_180m_mm,forecast_valid_from,forecast_valid_through,forecast_issued_at,forecast_available_at,forecast_next_60m_mm,known_hotspot,rain_source,label_source

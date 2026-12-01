@@ -1,0 +1,21 @@
+People-count model licence note
+================================
+
+yolo26n_640.onnx is the Ultralytics YOLO26n detector (pretrained on COCO),
+converted to ONNX. Ultralytics licenses these weights under AGPL-3.0:
+https://ultralytics.com/license
+
+What AGPL-3.0 means for FloodFront, in plain words:
+- Using it for the hackathon demo, on your own laptop, is fine.
+- If FloodFront is offered to other people over a network (for example a
+  public website that calls this API), AGPL-3.0 requires that the complete
+  source code of that service be made available to its users under AGPL-3.0.
+- Alternatives: buy an Ultralytics Enterprise licence, or swap in a detector
+  with a permissive licence (MIT / Apache-2.0).
+
+The counting logic (letterbox, +/-0.2 threshold band, person class) follows
+NEXTRAF (MIT licence, Copyright (c) 2026 Anvarsh, Sree Vathson); see
+NEXTRAF-LICENSE-MIT.txt.
+
+The water-detection model in the parent folder is separate and keeps its own
+NVIDIA SegFormer licence.
