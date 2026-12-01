@@ -427,7 +427,7 @@ const en = {
       leds: { name: 'Green, amber and red LEDs', role: 'Safe, take care, and unsafe, readable from the road.' },
       buzzer: { name: 'Buzzer', pin: 'BC547', role: 'Sounds when the water reaches an unsafe depth.' },
       mg995_servo: { name: 'MG995 servo barrier arm', role: 'Lowers a barrier across the road when it floods.' },
-      esp32_devkit_v1: { name: 'ESP32 DevKit V1', role: 'Reads the sensors and sends a packet every 30 s.' },
+      esp32_devkit_v1: { name: 'ESP32 DevKit V1', role: 'Reads the sensors, runs the local warning and sends each reading over LoRa.' },
       sx1278: { name: 'LoRa SX1278 (Ra-02), 433 MHz', pin: 'SPI', role: 'Sends packets to the gateway; a second module sits on the gateway.' },
       psu_5v: { name: '5 V 2 A adapter', role: 'Mains power, with 1000 µF capacitors for the servo current.' },
     },

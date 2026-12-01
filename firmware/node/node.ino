@@ -1,4 +1,6 @@
-// FloodFront sensor node (ESP32 + ultrasonic + DS18B20 + LoRa SX127x).
+// FloodFront sensor node: the FloodFront node kit.
+//   ESP32 DevKit V1, JSN-SR04T ultrasonic, DS18B20 temperature, SEN0189 turbidity, PH-4502C pH,
+//   LoRa SX1278 (Ra-02, 433 MHz), SSD1306 OLED, green/amber/red LEDs, buzzer (BC547), MG995 barrier.
 //
 // Every interval it measures and sends one §6.1 CSV line on LoRa:
 //   v1,<node_id>,<boot_count>,<seq>,<echo_us>,<temp_c>,<rain_tips>,<float>,<batt_mv>,<ph_mv>,<turb_mv>
@@ -8,8 +10,12 @@
 // server from the node's calibration (mount height etc.), so nothing here needs re-flashing
 // when the node is moved or recalibrated.
 //
+// It also warns people at the site on its own: LEDs, buzzer, barrier arm and the OLED follow the
+// water depth worked out from FF_MOUNT_HEIGHT_CM, so the site still warns if the link is down.
+//
 // Libraries (Arduino IDE -> Library Manager): "LoRa" by Sandeep Mistry, "OneWire" by
-// Paul Stoffregen, "DallasTemperature" by Miles Burton. Board: "ESP32 Dev Module".
+// Paul Stoffregen, "DallasTemperature" by Miles Burton, "Adafruit SSD1306" and "Adafruit GFX".
+// The servo uses the ESP32's own PWM (no servo library). Board: "ESP32 Dev Module", core 3.x or 4.x.
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -25,7 +31,15 @@ OneWire oneWire(FF_PIN_DS18B20);
 DallasTemperature ds18b20(&oneWire);
 #endif
 
-static const char *FW_VERSION = "0.1.0";
+#if FF_HAS_OLED
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+static bool oledReady = false;
+#endif
+
+static const char *FW_VERSION = "0.2.0";
 
 static uint32_t bootCount = 0;
 static uint32_t seq = 0;
@@ -135,6 +149,105 @@ static void updateRising(unsigned long echoUs, bool haveTemp, float tempC) {
   }
 }
 
+// ---- Local warning: LEDs, buzzer, barrier, OLED ---------------------------------------------
+// 0 = safe (green), 1 = take care (amber), 2 = unsafe (red, buzzer, barrier down). -1 = no reading yet.
+static int warnLevel = -1;
+static float lastDepthCm = NAN;
+
+/** Water depth in cm from an echo, or NAN without one. Never below 0 (a dry road). */
+static float depthFromEcho(unsigned long echoUs, bool haveTemp, float tempC) {
+  if (echoUs == 0) return NAN;
+  float c = haveTemp ? 331.3f + 0.606f * tempC : 343.0f;  // speed of sound, m/s
+  float distanceCm = c * echoUs / 20000.0f;
+  float depth = FF_MOUNT_HEIGHT_CM - distanceCm;
+  return depth > 0 ? depth : 0.0f;
+}
+
+/** Steps up at once, steps down only after the water falls FF_WARN_HYSTERESIS_CM below the level. */
+static int nextLevel(int level, float depth) {
+  if (isnan(depth)) return level;  // no echo: keep what the site shows now
+  int up = depth >= FF_WARN_RED_CM ? 2 : depth >= FF_WARN_AMBER_CM ? 1 : 0;
+  if (up >= level) return up;
+  if (level == 2 && depth < FF_WARN_RED_CM - FF_WARN_HYSTERESIS_CM) level = 1;
+  if (level == 1 && depth < FF_WARN_AMBER_CM - FF_WARN_HYSTERESIS_CM) level = 0;
+  return level;
+}
+
+#if FF_HAS_BARRIER
+static void barrierTo(int deg) {
+  // 50 Hz, 16-bit: 0° = 0.5 ms pulse, 180° = 2.5 ms pulse.
+  uint32_t pulseUs = 500 + (uint32_t)deg * 2000 / 180;
+  ledcWrite(FF_PIN_SERVO, pulseUs * 65535UL / 20000UL);
+}
+#endif
+
+static void showLevel() {
+#if FF_HAS_LEDS
+  digitalWrite(FF_PIN_LED_GREEN, warnLevel == 0 ? HIGH : LOW);
+  digitalWrite(FF_PIN_LED_AMBER, warnLevel == 1 || warnLevel < 0 ? HIGH : LOW);
+  digitalWrite(FF_PIN_LED_RED, warnLevel == 2 ? HIGH : LOW);
+#endif
+#if FF_HAS_BARRIER
+  barrierTo(warnLevel == 2 ? FF_SERVO_CLOSED_DEG : FF_SERVO_OPEN_DEG);
+#endif
+}
+
+/** Beeps while the level is red; called every loop so the pattern keeps time. */
+static void runBuzzer() {
+#if FF_HAS_BUZZER
+  if (warnLevel != 2) {
+    digitalWrite(FF_PIN_BUZZER, LOW);
+    return;
+  }
+  unsigned long phase = millis() % (FF_BUZZER_ON_MS + FF_BUZZER_OFF_MS);
+  digitalWrite(FF_PIN_BUZZER, phase < FF_BUZZER_ON_MS ? HIGH : LOW);
+#endif
+}
+
+static void showOled(bool haveTemp, float tempC, bool sent) {
+#if FF_HAS_OLED
+  if (!oledReady) return;
+  static const char *words[] = {"SAFE", "TAKE CARE", "DANGER"};
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(1);
+  oled.setCursor(0, 0);
+  oled.printf("%s  #%lu", FF_NODE_ID, (unsigned long)seq);
+  oled.setTextSize(2);
+  oled.setCursor(0, 14);
+  if (isnan(lastDepthCm)) oled.print("-- cm");
+  else oled.printf("%.1f cm", lastDepthCm);
+  oled.setCursor(0, 34);
+  oled.print(warnLevel < 0 ? "NO ECHO" : words[warnLevel]);
+  oled.setTextSize(1);
+  oled.setCursor(0, 56);
+  if (haveTemp) oled.printf("%.1fC  ", tempC);
+  oled.print(!loraReady ? "LoRa: none" : sent ? "LoRa: sent" : "LoRa: fail");
+  oled.display();
+#endif
+}
+
+static void startOutputs() {
+#if FF_HAS_LEDS
+  pinMode(FF_PIN_LED_GREEN, OUTPUT);
+  pinMode(FF_PIN_LED_AMBER, OUTPUT);
+  pinMode(FF_PIN_LED_RED, OUTPUT);
+#endif
+#if FF_HAS_BUZZER
+  pinMode(FF_PIN_BUZZER, OUTPUT);
+  digitalWrite(FF_PIN_BUZZER, LOW);
+#endif
+#if FF_HAS_BARRIER
+  ledcAttach(FF_PIN_SERVO, 50, 16);
+#endif
+#if FF_HAS_OLED
+  Wire.begin(FF_PIN_OLED_SDA, FF_PIN_OLED_SCL);
+  oledReady = oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  if (!oledReady) Serial.println("# OLED not found at 0x3C: check SDA/SCL");
+#endif
+  showLevel();  // amber until the first reading, barrier up
+}
+
 // ---- Arduino entry points ------------------------------------------------------------------
 void setup() {
   Serial.begin(FF_SERIAL_BAUD);
@@ -163,6 +276,7 @@ void setup() {
   pinMode(FF_PIN_FLOAT, INPUT_PULLUP);
 #endif
 
+  startOutputs();
   startLoRa();
 }
 
@@ -171,12 +285,11 @@ void loop() {
   static bool first = true;
   static unsigned long lastRetry = 0;
 
-  if (!loraReady) {
-    if (millis() - lastRetry > 5000) {
-      lastRetry = millis();
-      startLoRa();
-    }
-    return;
+  runBuzzer();
+  // Without LoRa the node keeps measuring and warning locally; it retries the radio every 5 s.
+  if (!loraReady && millis() - lastRetry > 5000) {
+    lastRetry = millis();
+    startLoRa();
   }
   if (!first && millis() - lastSend < currentInterval()) {
     delay(5);
@@ -197,6 +310,13 @@ void loop() {
 
   unsigned long echoUs = measureEchoUs();
   updateRising(echoUs, haveTemp, tempC);
+  lastDepthCm = depthFromEcho(echoUs, haveTemp, tempC);
+  int level = nextLevel(warnLevel, lastDepthCm);
+  if (level != warnLevel) {
+    Serial.printf("# local warning: %d -> %d\n", warnLevel, level);
+    warnLevel = level;
+    showLevel();
+  }
 
   String line = "v1,";
   line += FF_NODE_ID;
@@ -232,9 +352,13 @@ void loop() {
   field(line, false, "");
 #endif
 
-  LoRa.beginPacket();
-  LoRa.print(line);
-  bool sent = LoRa.endPacket() == 1;
-  Serial.printf("%s %s\n", sent ? "sent" : "# send failed:", line.c_str());
+  bool sent = false;
+  if (loraReady) {
+    LoRa.beginPacket();
+    LoRa.print(line);
+    sent = LoRa.endPacket() == 1;
+  }
+  Serial.printf("%s %s\n", sent ? "sent" : "# not sent:", line.c_str());
+  showOled(haveTemp, tempC, sent);
   seq++;
 }

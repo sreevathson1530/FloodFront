@@ -23,8 +23,22 @@
 #define FF_PIN_RAIN 25      // reed switch to GND, internal pull-up, interrupt
 #define FF_PIN_FLOAT 13     // float switch to GND, internal pull-up
 #define FF_PIN_BATTERY 36   // 100 kΩ / 100 kΩ divider (ADC1)
-#define FF_PIN_PH 34        // via divider (ADC1)
-#define FF_PIN_TURBIDITY 35 // via divider (ADC1)
+#define FF_PIN_PH 34        // PH-4502C Po: 1 kΩ in series, 2 kΩ to GND, junction to GPIO34 (ADC1)
+#define FF_PIN_TURBIDITY 35 // SEN0189 A: 1 kΩ in series, 2 kΩ to GND, junction to GPIO35 (ADC1)
+
+// Warning outputs at the site (the node kit): OLED, three LEDs, buzzer and barrier servo.
+#define FF_PIN_OLED_SDA 21  // SSD1306 0.96" I²C, address 0x3C
+#define FF_PIN_OLED_SCL 22
+#define FF_PIN_LED_GREEN 14 // each LED through a 220 Ω resistor to GND
+#define FF_PIN_LED_AMBER 13 // shared with the float switch pin: fit one or the other
+#define FF_PIN_LED_RED 25   // shared with the rain gauge pin: fit one or the other
+#ifdef FF_BOARD_WROVER
+#define FF_PIN_BUZZER 2     // WROVER: GPIO26/27 carry LoRa, so the buzzer and servo move
+#define FF_PIN_SERVO 15
+#else
+#define FF_PIN_BUZZER 26    // 1 kΩ to the BC547 base; buzzer between 5 V and the collector
+#define FF_PIN_SERVO 27     // MG995 signal; servo power from the 5 V adapter, 1000 µF across it
+#endif
 
 #define FF_PIN_LORA_SCK 18
 #define FF_PIN_LORA_MISO 19
@@ -46,8 +60,20 @@
 #define FF_HAS_RAIN 0
 #define FF_HAS_FLOAT 0
 #define FF_HAS_BATTERY 0
-#define FF_HAS_PH 0
-#define FF_HAS_TURBIDITY 0
+#define FF_HAS_PH 1
+#define FF_HAS_TURBIDITY 1
+// The warning outputs: 0 leaves the pin untouched (and frees it for something else).
+#define FF_HAS_OLED 1
+#define FF_HAS_LEDS 1
+#define FF_HAS_BUZZER 1
+#define FF_HAS_BARRIER 1
+
+#if FF_HAS_LEDS && FF_HAS_FLOAT
+#error "The amber LED and the float switch share GPIO13: fit one, or move one in config.h"
+#endif
+#if FF_HAS_LEDS && FF_HAS_RAIN
+#error "The red LED and the rain gauge share GPIO25: fit one, or move one in config.h"
+#endif
 
 // Float switch: the pin level that means "wet". With the switch wired to GND and the
 // internal pull-up, a closed (wet) switch reads LOW.
@@ -57,6 +83,20 @@
 // The battery is the one value the node scales itself: the contract field is the battery's mV.
 // pH and turbidity are sent as millivolts at the pin; the server applies their divider ratios.
 #define FF_BATTERY_DIVIDER 2.0f
+
+// ---------------------------------------------------------------------------
+// Local warning (LEDs, buzzer, barrier, OLED). The server decides alerts; this is the node's own
+// backup so the site still warns people if the radio or the server is down. Use the same mount
+// height as the node's calibration in Settings, and the same depths as the dashboard's rules.
+// ---------------------------------------------------------------------------
+#define FF_MOUNT_HEIGHT_CM 200.0f  // sensor face to the dry road, as entered in Settings
+#define FF_WARN_AMBER_CM 15.0f     // unsafe for people: amber LED
+#define FF_WARN_RED_CM 30.0f       // unsafe for small cars: red LED, buzzer, barrier down
+#define FF_WARN_HYSTERESIS_CM 2.0f // the water must fall this far below a level to step back down
+#define FF_SERVO_OPEN_DEG 0        // barrier arm up (road open)
+#define FF_SERVO_CLOSED_DEG 90     // barrier arm across the road
+#define FF_BUZZER_ON_MS 300        // beep pattern while red: on, then off
+#define FF_BUZZER_OFF_MS 700
 
 // Rain gauge: ignore tips closer together than this (reed switch bounce).
 #define FF_RAIN_DEBOUNCE_MS 200
@@ -71,10 +111,12 @@
 #define FF_US_TRIG_PULSE_US 15    // HC-SR04 needs 10 µs, JSN-SR04T 10-20 µs
 
 // ---------------------------------------------------------------------------
-// LoRa: plain point-to-point inside the 865-867 MHz licence-exempt band (India).
+// LoRa: plain point-to-point, node to gateway.
 // Node and gateway must use the same frequency, spreading factor, bandwidth and sync word.
 // ---------------------------------------------------------------------------
-#define FF_LORA_FREQ_HZ 866000000L
+// The kit's Ra-02 (SX1278) and spring antennas are 433 MHz parts; 433.05-434.79 MHz is also
+// licence-exempt for low-power devices in India. Use 866 MHz only with SX1276 (868 MHz) modules.
+#define FF_LORA_FREQ_HZ 433775000L
 #define FF_LORA_SF 9
 #define FF_LORA_BW_HZ 125000L
 #define FF_LORA_SYNC_WORD 0x46    // private network; not the LoRaWAN 0x34

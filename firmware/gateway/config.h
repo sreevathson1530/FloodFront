@@ -36,7 +36,7 @@
 // ---------------------------------------------------------------------------
 // LoRa: must match every node (firmware/node/config.h).
 // ---------------------------------------------------------------------------
-#define FF_LORA_FREQ_HZ 866000000L
+#define FF_LORA_FREQ_HZ 433775000L  // the kit's Ra-02 (SX1278) is a 433 MHz module: match the node
 #define FF_LORA_SF 9
 #define FF_LORA_BW_HZ 125000L
 #define FF_LORA_SYNC_WORD 0x46
